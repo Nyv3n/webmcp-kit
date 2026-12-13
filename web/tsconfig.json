@@ -14,5 +14,5 @@
     "noEmit": true,
     "types": ["svelte", "vite/client"]
   },
-  "include": ["*.ts", "lib/**/*.ts", "icons/**/*.ts", "components/**/*.ts", "components/**/*.svelte", "harness/**/*.ts", "harness/**/*.svelte", "tests/**/*.ts", "tests/**/*.svelte"]
+  "include": ["index.ts", "lib/**/*.ts", "icons/**/*.ts", "components/**/*.ts", "components/**/*.svelte", "harness/**/*.ts", "harness/**/*.svelte", "tests/**/*.ts", "tests/**/*.svelte"]
 }
