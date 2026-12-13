@@ -66,7 +66,7 @@ type Entry struct {
 
 // Filter selects entries for List, newest first. Cursor is the opaque next_cursor of the previous page.
 type Filter struct {
-	Limit                           int
+	Limit                          int
 	Action, Outcome, Actor, Cursor string
 }
 
