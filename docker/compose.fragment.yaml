@@ -1,0 +1,127 @@
+# {{NAME}} with Docker Compose, rendered from webmcp-kit/docker/compose.fragment.yaml by the setup
+# script for TLS mode "{{TLS_MODE}}". Settings come from .env (written by the setup script) and secrets/.
+# Start: docker compose -f {{COMPOSE_FILE}} --env-file .env up -d
+name: {{SLUG}}
+services:
+  app:
+    image: {{SLUG}}:local
+    restart: unless-stopped
+    environment:
+      {{ENV_PREFIX}}PUBLIC_URL: ${{{ENV_PREFIX}}PUBLIC_URL:?run the setup script}
+      {{ENV_PREFIX}}OIDC_ISSUER: ${{{ENV_PREFIX}}OIDC_ISSUER:-https://accounts.google.com}
+      {{ENV_PREFIX}}OIDC_CLIENT_ID: ${{{ENV_PREFIX}}OIDC_CLIENT_ID:?run the setup script}
+      {{ENV_PREFIX}}OIDC_CLIENT_SECRET_FILE: /run/secrets/oidc_client_secret
+      {{ENV_PREFIX}}ADMIN_EMAILS: ${{{ENV_PREFIX}}ADMIN_EMAILS:?run the setup script}
+      {{ENV_PREFIX}}ADMIN_TOKEN_FILE: /run/secrets/admin_token
+      {{ENV_PREFIX}}ADMIN_TOKEN_DISABLED: ${{{ENV_PREFIX}}ADMIN_TOKEN_DISABLED:-false}
+      {{ENV_PREFIX}}LOG_LEVEL: ${{{ENV_PREFIX}}LOG_LEVEL:-info}
+{{#if TLS_MODE=acme,own-cert}}
+      # Only Caddy on the compose network forwards requests.
+      {{ENV_PREFIX}}TRUSTED_PROXIES: {{PROXY_SUBNET}}
+{{/if}}
+{{#if TLS_MODE=own-proxy}}
+      # The operator's reverse proxy, which terminates TLS.
+      {{ENV_PREFIX}}TRUSTED_PROXIES: ${{{ENV_PREFIX}}TRUSTED_PROXIES:?run the setup script}
+{{/if}}
+    secrets:
+      - oidc_client_secret
+      - admin_token
+    volumes:
+      - data:/data
+    tmpfs:
+      - /tmp
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 256
+    mem_limit: {{MEM_LIMIT}}
+{{#if TLS_MODE=localhost}}
+    # Plain HTTP on this machine's loopback interface only.
+    ports:
+      - "127.0.0.1:{{PORT}}:{{PORT}}"
+{{#if DEVIDP=yes}}
+      - "127.0.0.1:{{DEVIDP_PORT}}:{{DEVIDP_PORT}}"
+{{/if}}
+{{/if}}
+{{#if TLS_MODE=own-proxy}}
+    # Published for the operator's proxy only (bind address from .env).
+    ports:
+      - "${PUBLISH_ADDR:-127.0.0.1}:{{PORT}}:{{PORT}}"
+{{/if}}
+{{#if TLS_MODE=acme,own-cert}}
+    # No published port: only Caddy reaches the app.
+    networks: [proxy]
+{{/if}}
+{{#if DEVIDP=yes}}
+
+  # Development identity provider (local-oidc mode): shares the app's network namespace, so the app and
+  # the browser both reach it at http://127.0.0.1:{{DEVIDP_PORT}}. Test people only; never deploy it.
+  devidp:
+    image: {{SLUG}}-devidp:local
+    restart: unless-stopped
+    network_mode: "service:app"
+    command: ["-addr", "0.0.0.0:{{DEVIDP_PORT}}", "-allow-any-address", "-issuer", "http://127.0.0.1:{{DEVIDP_PORT}}",
+      "-prefix", "{{ENV_PREFIX}}", "-client", "{{SLUG}}:dev-secret:http://127.0.0.1:{{PORT}}/auth/callback"]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 64
+    mem_limit: 64m
+{{/if}}
+{{#if TLS_MODE=acme,own-cert}}
+
+  caddy:
+    # caddy:2.11.9-alpine, pinned by the digest of its multi-arch index.
+    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    restart: unless-stopped
+    depends_on: [app]
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+{{#if TLS_MODE=own-cert}}
+    secrets:
+      - source: tls_cert
+        target: /certs/cert.pem
+      - source: tls_key
+        target: /certs/key.pem
+{{/if}}
+    tmpfs:
+      - /tmp
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 256
+    mem_limit: 256m
+    networks: [proxy]
+
+networks:
+  proxy:
+    ipam:
+      config:
+        - subnet: {{PROXY_SUBNET}}
+{{/if}}
+
+secrets:
+  oidc_client_secret:
+    file: ../secrets/oidc_client_secret
+  admin_token:
+    file: ../secrets/admin_token
+{{#if TLS_MODE=own-cert}}
+  tls_cert:
+    file: ${CADDY_CERT_FILE:?run the setup script}
+  tls_key:
+    file: ${CADDY_KEY_FILE:?run the setup script}
+{{/if}}
+
+volumes:
+  data:
+{{#if TLS_MODE=acme,own-cert}}
+  caddy-data:
+  caddy-config:
+{{/if}}
