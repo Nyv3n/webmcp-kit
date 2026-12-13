@@ -38,8 +38,9 @@ COPY webmcp-kit/web/components ./webmcp-kit/web/components
 COPY webmcp-kit/web/lib ./webmcp-kit/web/lib
 COPY webmcp-kit/web/styles ./webmcp-kit/web/styles
 COPY webmcp-kit/web/icons/icons.json webmcp-kit/web/icons/index.ts ./webmcp-kit/web/icons/
-COPY {{WEB_DIR}}/index.html {{WEB_DIR}}/svelte.config.js {{WEB_DIR}}/vite.config.ts {{WEB_DIR}}/tsconfig.json ./{{WEB_DIR}}/
-COPY {{WEB_DIR}}/src ./{{WEB_DIR}}/src
+# The whole web package (node_modules and dist are excluded by .dockerignore; the copy merges into the
+# installed tree), so files the app imports from outside src/ (e.g. logo.json) are there too.
+COPY {{WEB_DIR}} ./{{WEB_DIR}}
 # vite directly: `pnpm run` would re-verify node_modules against the store, which is only mounted
 # during install.
 WORKDIR /src/{{WEB_DIR}}
@@ -53,7 +54,8 @@ COPY go.mod go.sum ./
 COPY --from=vendor / ./vendor/
 COPY cmd ./cmd
 COPY internal ./internal
-COPY {{WEB_DIR}}/*.go ./{{WEB_DIR}}/
+# The Go files of the web package and what they embed besides dist (e.g. logo.json).
+COPY {{WEB_DIR}}/*.go {{WEB_DIR}}/*.json ./{{WEB_DIR}}/
 COPY --from=web /src/{{WEB_DIR}}/dist ./{{WEB_DIR}}/dist
 {{EXTRA_COPY}}
 ARG VERSION=dev
