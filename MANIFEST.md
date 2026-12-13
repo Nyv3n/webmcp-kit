@@ -60,6 +60,9 @@ Source for all: https://registry.npmjs.org. Exact versions, frozen lockfile, 7-d
 |---|---|---|
 | `golang:1.27.4-trixie` | `sha256:0265811751813d84b20ece57dc7af6c2f9832595c5e8dc3d138f05aca9f9bf28` | 2026-12-07 |
 | `node:26.14.0-alpine3.25` | `sha256:454d0b047f8c94058fee4e5c4c05c6ff84eb61989321c334cbb6f343f295a9eb` | 2026-12-07 |
-| `gcr.io/distroless/static-debian13:nonroot` | taken from Slipway's `Dockerfile` when the template is written (v0.3.0) | 2026-12-07 |
-| `gcr.io/distroless/cc-debian13:nonroot` (cgo variant) | **pending**: the owner supplies the digest and approves it before v0.3.0 | — |
-| `caddy:2.11.9-alpine` | **pending**: the owner supplies the digest (as for Slipway) before v0.3.0 | — |
+| `gcr.io/distroless/static-debian13:nonroot` | `sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5` | 2026-12-07 |
+| `gcr.io/distroless/cc-debian13:nonroot` (cgo variant; glibc, libstdc++, libgcc_s, no OpenSSL; Apache-2.0; keyless cosign-signed) | `sha256:147226966a55b5d45e282d5c504872f2b0abcc2ef2a3a7eba44f8e175f872bdd` (multi-arch index) | 2026-12-13 |
+| `caddy:2.11.9-alpine` (Caddy 2.11.9; every published Caddy advisory fixed at or before it; Apache-2.0) | `sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0` (multi-arch index) | 2026-12-13 |
+
+Sources: Docker Hub official images (`golang`, `node`, `caddy`) and `gcr.io/distroless` (Google). Every template
+names its images by digest; a tag alone is never pulled.
