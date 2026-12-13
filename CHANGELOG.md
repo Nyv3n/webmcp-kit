@@ -6,6 +6,43 @@ Each version names what apps must change when they move to it.
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-13
+
+How to take it into use: [docs/adopting.md](docs/adopting.md), sections 1.4 and 1.5. Fixes for problems the consuming apps reported while adopting v0.1.0 and v0.2.0.
+
+### Fixed
+
+- `AppShell`: a page that loads its data before rendering its `h1` now gets its title and heading focus too.
+  After a route change focus goes to `<main>` first; the first `h1` that appears in `<main>` within 10 seconds
+  sets `document.title` and takes focus, unless the person has already moved focus. On the first route only the
+  title follows. Focus on navigation is unchanged for pages that render their `h1` at once.
+- Menus inside the glass header (account, admin, "More") are opaque (`--surface`, no backdrop filter): a backdrop
+  filter nested in the header's blurs nothing, so the page showed through sharply.
+- `createClient` looks up the global `fetch` on every request instead of binding it at creation, so a stub
+  installed later (tests) is used. An injected `fetch` option still wins.
+
+### Added
+
+- `Skeleton` kind `block`: one tall shape (one by default) for a chart, an editor or a preview; class
+  `skeleton-block`.
+- Design check rule `exception-format` and the `Fix` field of `design.Finding`, which says how to resolve findings
+  about the exceptions file.
+- Conformance group `oauth` connects MCP clients on the stateless 2026-07-28 protocol and on the older protocols
+  with the initialize handshake (2025-11-25, 2025-06-18, 2025-03-26) to the app's MCP path; `mcpx` already served
+  both, the test now guards it.
+
+### Changed
+
+- **Breaking for the design check**: exceptions are keyed by file and exact literal, without a line number:
+  `<path> <literal>  # <reason>`. One line accepts every occurrence of that literal in that file, so edits above it
+  no longer make it stale. The former `<path>:<line> <literal>` form is refused with `exception-format`.
+
+### What apps must change
+
+- Rewrite `design-exceptions.txt`: delete `:<line>` from every entry (keep one entry per file and literal). The
+  check prints the replacement line for each old entry.
+- Nothing else: pages may drop workarounds that set `document.title` or focus after loading.
+
 ## [0.2.0] - 2026-12-13
 
 The server and auth packages: sign-in through any OpenID Connect provider, allow-list, sessions, CSRF, OAuth 2.1
