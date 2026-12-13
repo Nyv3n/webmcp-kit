@@ -1,0 +1,7 @@
+{
+  "$comment": "Shared svelte-check options of webmcp-kit and its apps; the task runner turns them into arguments.",
+  "tsconfig": "./tsconfig.json",
+  "threshold": "warning",
+  "failOnWarnings": true,
+  "compilerWarnings": {}
+}
