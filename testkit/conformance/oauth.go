@@ -112,6 +112,12 @@ func groupOAuth(t *testing.T, h *harness) {
 			t.Fatalf("agents: %d %s", ag2.status, ag2.body)
 		}
 	})
+	t.Run("mcp_protocols", func(t *testing.T) {
+		ag := h.agent(t, browser)
+		for _, version := range mcpProtocols {
+			t.Run(version, func(t *testing.T) { h.mcpSession(t, ag.resourcePath, ag.access, version) })
+		}
+	})
 	t.Run("refresh_reuse", func(t *testing.T) {
 		ag := h.agent(t, browser)
 		r := h.form(t, h.client(), "/oauth/token", url.Values{"grant_type": {"refresh_token"}, "refresh_token": {ag.refresh}, "client_id": {ag.client}})
