@@ -37,10 +37,10 @@ type Entry struct {
 
 // Account is a person who signed in at least once.
 type Account struct {
-	ID                                     int64
-	Issuer, Subject, Email, Name           string
-	Admin                                  bool
-	CreatedAt                              time.Time
+	ID                                      int64
+	Issuer, Subject, Email, Name            string
+	Admin                                   bool
+	CreatedAt                               time.Time
 	LastLoginAt, DisabledAt, BindingResetAt *time.Time
 }
 
@@ -49,11 +49,11 @@ type Store interface {
 	InTx(ctx context.Context, fn func(*sql.Tx) error) error
 	List(ctx context.Context, q, cursor string) ([]Entry, string, error)
 	Get(ctx context.Context, tx *sql.Tx, email string) (Entry, error) // ErrNotFound
-	Add(ctx context.Context, tx *sql.Tx, e Entry) error                // ErrAlreadyListed
+	Add(ctx context.Context, tx *sql.Tx, e Entry) error               // ErrAlreadyListed
 	Remove(ctx context.Context, tx *sql.Tx, email string) error
 	AccountByEmail(ctx context.Context, tx *sql.Tx, email string) (Account, error) // ErrNotFound
-	AccountByID(ctx context.Context, tx *sql.Tx, id int64) (Account, error)       // ErrNotFound; tx may be nil
-	UpsertAccount(ctx context.Context, tx *sql.Tx, a Account) (Account, error)    // insert when ID is 0
+	AccountByID(ctx context.Context, tx *sql.Tx, id int64) (Account, error)        // ErrNotFound; tx may be nil
+	UpsertAccount(ctx context.Context, tx *sql.Tx, a Account) (Account, error)     // insert when ID is 0
 	SetAdmin(ctx context.Context, tx *sql.Tx, id int64, admin bool) error
 	SetDisabled(ctx context.Context, tx *sql.Tx, id int64, at *time.Time) error
 	SetBindingReset(ctx context.Context, tx *sql.Tx, id int64, at *time.Time) error

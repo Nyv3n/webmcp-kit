@@ -19,8 +19,8 @@ var ErrNotFound = errors.New("session: not found")
 
 // Session is a server-side session; the cookie holds the session credential, the store its hash.
 type Session struct {
-	Hash                            [32]byte
-	AccountID                       int64
+	Hash                             [32]byte
+	AccountID                        int64
 	CreatedAt, LastSeenAt, ExpiresAt time.Time
 }
 
