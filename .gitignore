@@ -1,0 +1,13 @@
+# build output
+/bin/
+/web/dist/
+node_modules/
+*.test.exe
+coverage.*
+
+# local configuration and secrets
+.env
+.env.*
+!.env.example
+secrets/
+*-token.txt
