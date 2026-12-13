@@ -20,6 +20,10 @@ How to take it into use: [docs/adopting.md](docs/adopting.md), sections 1.4 and 
   filter nested in the header's blurs nothing, so the page showed through sharply.
 - `createClient` looks up the global `fetch` on every request instead of binding it at creation, so a stub
   installed later (tests) is used. An injected `fetch` option still wins.
+- `sqlitex.Open` reads an existing file's identity read-only first and refuses another app's database or a newer
+  schema before changing anything: no switch to WAL (header bytes 18/19), no change-counter bump, no `-wal`/`-shm`.
+- The shipped `tooling/.golangci.yml` no longer applies the kit's layering rules (`**/config/**`, `**/audit/**`, ...)
+  to an app's own packages with the same names; those rules live only in the kit's own root `.golangci.yml`.
 
 ### Added
 
@@ -30,17 +34,27 @@ How to take it into use: [docs/adopting.md](docs/adopting.md), sections 1.4 and 
 - Conformance group `oauth` connects MCP clients on the stateless 2026-07-28 protocol and on the older protocols
   with the initialize handshake (2025-11-25, 2025-06-18, 2025-03-26) to the app's MCP path; `mcpx` already served
   both, the test now guards it.
+- `oauthas.Options.ResourceFor(path) (Resource, bool)` resolves protected resources created at run time (one per
+  project, `/p/{slug}/mcp`) and `oauthas.Options.Scopes` names their scopes for the server metadata. The fixed
+  `Resources` list is the same lookup. Tokens stay audience-bound; `oauthas.Server.Resource(path)` answers the
+  resource a request path lies in.
+- `handlers.AuthOptions.AppBearerAt(r, kind)` opts the app's own credential kinds in outside `/api/v1`: on resource
+  paths next to OAuth access tokens and on other routes (a webhook). `handlers.MCPVerify` passes such app principals.
 
 ### Changed
 
 - **Breaking for the design check**: exceptions are keyed by file and exact literal, without a line number:
   `<path> <literal>  # <reason>`. One line accepts every occurrence of that literal in that file, so edits above it
   no longer make it stale. The former `<path>:<line> <literal>` form is refused with `exception-format`.
+- **Breaking for the wiring**: `handlers.AuthOptions.ResourcePaths` and `oauthas.Server.ResourcePaths` are removed;
+  the authenticator asks the authorization server which paths are resources.
 
 ### What apps must change
 
 - Rewrite `design-exceptions.txt`: delete `:<line>` from every entry (keep one entry per file and literal). The
   check prints the replacement line for each old entry.
+- Delete `ResourcePaths: ...` from `handlers.AuthOptions` (the resources come from `oauthas.Options`).
+- Copy the new `tooling/.golangci.yml` to the app root (the gate check reports the drift until then).
 - Nothing else: pages may drop workarounds that set `document.title` or focus after loading.
 
 ## [0.2.0] - 2026-12-13
