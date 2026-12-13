@@ -3,9 +3,10 @@
 // so fall back to a hidden textarea and execCommand('copy') in both cases.
 
 export async function copyText(text: string, doc: Document = document): Promise<void> {
-  if (globalThis.isSecureContext && globalThis.navigator?.clipboard?.writeText) {
+  const clipboard = globalThis.navigator?.clipboard as Clipboard | undefined;
+  if (globalThis.isSecureContext && typeof clipboard?.writeText === 'function') {
     try {
-      await navigator.clipboard.writeText(text);
+      await clipboard.writeText(text);
       return;
     } catch {
       // Permission refused: try the legacy path below.
