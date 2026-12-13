@@ -1,6 +1,6 @@
 -- The app's own tables, after the kit's reference schema (0001). Add new migrations as 0003_*.sql, ...
 -- Script credentials issued through the device grant (kind "script", shown once, stored as a hash).
-CREATE TABLE app_credential (
+CREATE TABLE script_credential (
     hash       BLOB    PRIMARY KEY CHECK (length(hash) = 32),
     account_id INTEGER NOT NULL REFERENCES account (id) ON DELETE CASCADE,
     name       TEXT    NOT NULL,
@@ -9,4 +9,4 @@ CREATE TABLE app_credential (
     expires_at INTEGER NOT NULL
 ) STRICT;
 
-CREATE INDEX app_credential_account ON app_credential (account_id);
+CREATE INDEX script_credential_account ON script_credential (account_id);

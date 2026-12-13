@@ -52,7 +52,7 @@ func (c *scriptCredentials) insert(ctx context.Context, q execer, accountID int6
 		return "", err
 	}
 	now := c.clock()
-	_, err = q.ExecContext(ctx, `INSERT INTO app_credential(hash, account_id, name, hint, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?)`,
+	_, err = q.ExecContext(ctx, `INSERT INTO script_credential(hash, account_id, name, hint, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?)`,
 		hash[:], accountID, label, token.Hint(plain), now.UnixMilli(), now.Add(ScriptTTL).UnixMilli())
 	return plain, err
 }
@@ -69,7 +69,7 @@ func (c *scriptCredentials) bearer(r *http.Request, kind token.Kind, hash [32]by
 		return nil, &httpx.Error{Code: "unauthorized", Rule: "token-format", Detail: "This credential is not accepted here."}
 	}
 	var accountID int64
-	err := c.db.R.QueryRowContext(r.Context(), `SELECT account_id FROM app_credential WHERE hash = ? AND expires_at > ?`,
+	err := c.db.R.QueryRowContext(r.Context(), `SELECT account_id FROM script_credential WHERE hash = ? AND expires_at > ?`,
 		hash[:], c.clock().UnixMilli()).Scan(&accountID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, &httpx.Error{Code: "unauthorized", Detail: "The credential is unknown, expired or revoked."}
@@ -90,7 +90,7 @@ func (*scriptCredentials) Kind() string  { return string(ScriptKind) }
 func (*scriptCredentials) Label() string { return "Script credentials" }
 
 func (c *scriptCredentials) Count(ctx context.Context, accountID int64) (int, []allowlist.Item, error) {
-	rows, err := c.db.R.QueryContext(ctx, `SELECT name, hint FROM app_credential WHERE account_id = ? ORDER BY name`, accountID)
+	rows, err := c.db.R.QueryContext(ctx, `SELECT name, hint FROM script_credential WHERE account_id = ? ORDER BY name`, accountID)
 	if err != nil {
 		return 0, nil, err
 	}
@@ -107,7 +107,7 @@ func (c *scriptCredentials) Count(ctx context.Context, accountID int64) (int, []
 }
 
 func (*scriptCredentials) Revoke(ctx context.Context, tx *sql.Tx, accountID int64) (int, error) {
-	res, err := tx.ExecContext(ctx, `DELETE FROM app_credential WHERE account_id = ?`, accountID)
+	res, err := tx.ExecContext(ctx, `DELETE FROM script_credential WHERE account_id = ?`, accountID)
 	if err != nil {
 		return 0, err
 	}
