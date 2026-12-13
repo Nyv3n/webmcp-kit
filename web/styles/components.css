@@ -1076,6 +1076,10 @@
     height: 232px;
     border-radius: var(--radius-lg);
   }
+  .skeleton-block .skeleton {
+    height: 16rem;
+    border-radius: var(--radius-lg);
+  }
 
   /* ---------- Breadcrumb ---------- */
   .crumbs ol {
