@@ -28,6 +28,7 @@ export class ApiError extends Error {
 }
 
 export interface ClientOptions {
+  /** The fetch to use; default the global fetch, looked up on every request (not at creation). */
   fetch?: typeof fetch;
   /** Path prefix of every request; default "/api/v1". */
   base?: string;
@@ -48,7 +49,9 @@ export interface ApiClient {
 const UNSAFE = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
 export function createClient(opts: ClientOptions): ApiClient {
-  const fetchFn = opts.fetch ?? fetch.bind(globalThis);
+  // Resolved on every request, so a fetch replaced after creation (a test stub, an instrumented fetch)
+  // is the one used.
+  const fetchFn: typeof fetch = (input, init) => (opts.fetch ?? globalThis.fetch)(input, init);
   const base = opts.base ?? '/api/v1';
 
   async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
