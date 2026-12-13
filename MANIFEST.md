@@ -1,10 +1,10 @@
 # Dependency manifest
 
 Every third-party artefact webmcp-kit is built from: exact version, hash, official source, vetting date and reason.
-Lockfiles (`go.sum`, `web/pnpm-lock.yaml`) are the machine-readable source and must match this file. The kit
-adds nothing its consuming apps do not already pin; every row below was vetted for Slipway on the date given
-(recorded in that repo's research notes) and is carried over unchanged. Re-vet before changing
-a pin. The AI agent never downloads any of these.
+Lockfiles (`go.sum`, `web/pnpm-lock.yaml`) are the machine-readable source and must match this file. Rows vetted
+on 2026-12-07 were vetted for Slipway and are carried over unchanged; rows dated 2026-12-13 (the formatter and the
+images of the ops templates) were vetted and approved by the owner for the kit. Re-vet before changing a pin. The
+AI agent fetches nothing that is not listed here, and only from the source named.
 
 ## 1. Toolchains (installed by the owner)
 
@@ -45,6 +45,8 @@ Source for all: https://registry.npmjs.org. Exact versions, frozen lockfile, 7-d
 | vitest | 5.1.2 | `sha512-VIa2wXV208WraXUbzH+dQUrGcFpPuaiRA8HlhXS8R6/sy9cynw6OMqGj8fmAlH1hot7huTCtWUE14+FdXU3eLw==` | tests | 2026-12-07 |
 | jsdom | 31.0.1 | `sha512-CbhJL8ZQg3eKswxSZth4QO9tW0jPIhmR0vtSXQSbKSfWbwIT6hoRc17wdHIVTQ43KI0mdV5iTJr3281IDgVZ5g==` | DOM for tests | 2026-12-07 |
 | @testing-library/svelte | 5.2.6 | `sha512-1Y8cEg/BtV4J6g9irkY0ksz+ueDFYLiikjTLiqvQPkOUeDzR4gg2zECBf8yrOrCy3e2TAOYMcaysFa0bQMyk1w==` | component tests | 2026-12-07 |
+| prettier | 3.10.2 | `sha512-VQGIFOC0JNYLvfT57+Tre9wvgpc1Njx0JcnTDwRD6IFQGPTfPMghvi2A7gSwa/I0emKTK4KpBIN4mWYHyCDNDQ==` | web formatter for `fmt` (Svelte, TypeScript, CSS); no standard-library alternative; MIT; GHSA-4cm8-f57v-mqm6 and GHSA-9hxv-gfx2-vh6m do not affect 3.10.2; owner-approved | 2026-12-13 |
+| prettier-plugin-svelte | 4.2.0 | `sha512-VgUFSR6+7/KLloVSIgKMwY/9OFxaixY/xsOBUCP95ZKaxSa6JBtLKzq6L1L/Tw6Jc1C7K+op7D1Yu5qD+YdPHA==` | Svelte 5 support for Prettier; maintained by the Svelte core team; MIT; no advisories; owner-approved | 2026-12-13 |
 
 ## 4. Bundled data
 
