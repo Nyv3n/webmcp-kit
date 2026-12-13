@@ -192,7 +192,7 @@ func build(ctx context.Context, k config.Kit, logw io.Writer) (*app, error) {
 		Limits: httpx.Limits{PerRoute: map[string]int64{"/mcp": 4 << 20}},
 		Rate:   httpx.RateOptions{PerSecond: k.RateLimit, Burst: k.RateBurst, StrictPerMinute: k.RateStrict},
 		Auth: handlers.NewAuthenticator(handlers.AuthOptions{Sessions: sessions, Allow: a.allow, Tokens: reg, BreakGlass: bg,
-			OAuth: oauth, ResourcePaths: []string{"/mcp"}, Audit: auditLog, AppBearer: a.scriptBearer}),
+			OAuth: oauth, Audit: auditLog, AppBearer: a.scriptBearer}),
 		CSRF:            guard,
 		Audit:           auditLog,
 		CacheShell:      func(r *http.Request) bool { return r.URL.Path == "/" },

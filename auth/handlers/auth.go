@@ -58,49 +58,67 @@ type AuthOptions struct {
 	Allow      *allowlist.Service
 	Tokens     *token.Registry
 	BreakGlass *breakglass.Token
-	// OAuth verifies access tokens on ResourcePaths (default: the server's resource paths).
-	OAuth         *oauthas.Server
-	ResourcePaths []string
-	Audit         *audit.Log
-	// AppBearer authenticates the app's own credential kinds on /api/v1 (nil: none accepted).
+	// OAuth verifies access tokens on its protected resources (fixed or resolved at run time, see
+	// oauthas.Options.ResourceFor); a request path inside a resource is a resource request.
+	OAuth *oauthas.Server
+	Audit *audit.Log
+	// AppBearer authenticates the app's own credential kinds: on /api/v1 every app kind, elsewhere only
+	// where AppBearerAt opts the kind in (nil: no app credentials accepted).
 	AppBearer func(r *http.Request, kind token.Kind, hash [32]byte) (httpx.Principal, error)
+	// AppBearerAt opts app credential kinds in outside /api/v1: on a resource path next to OAuth access
+	// tokens (e.g. connection credentials on /p/{slug}/mcp) or on another route (a webhook). It is asked
+	// only after the credential parsed as an app kind; kit kinds never reach it.
+	AppBearerAt func(r *http.Request, kind token.Kind) bool
 }
 
 type authenticator struct{ o AuthOptions }
 
-// NewAuthenticator resolves callers in this order: an Authorization header on /api/v1 or a resource
-// path (break-glass token, OAuth access token on resource paths, app credentials on /api/v1), then
-// the session cookie. Credentials of a kind not accepted on the surface answer 401 rule token-format
-// without a lookup.
+// NewAuthenticator resolves callers in this order: an Authorization header on /api/v1, on a resource
+// path or on a route where AppBearerAt accepts its app kind (break-glass token, OAuth access token on
+// resource paths, app credentials on /api/v1 and where opted in), then the session cookie. Credentials
+// of a kind not accepted on the surface answer 401 rule token-format without a lookup.
 func NewAuthenticator(o AuthOptions) httpx.Authenticator {
-	if o.ResourcePaths == nil && o.OAuth != nil {
-		o.ResourcePaths = o.OAuth.ResourcePaths()
-	}
 	return &authenticator{o}
 }
 
 var errFormat = &httpx.Error{Code: "unauthorized", Rule: "token-format",
 	Detail: "The credential is malformed or of a kind this endpoint does not accept.", Suggestion: "send Authorization: Bearer <credential>"}
 
-func (a *authenticator) resourcePath(p string) (string, bool) {
-	for _, rp := range a.o.ResourcePaths {
-		if p == rp || strings.HasPrefix(p, rp+"/") {
-			return rp, true
-		}
+func (a *authenticator) resource(p string) (string, bool) {
+	if a.o.OAuth == nil {
+		return "", false
 	}
-	return "", false
+	r, ok := a.o.OAuth.Resource(p)
+	return r.Path, ok
+}
+
+// appAt reports whether bearer is an app credential opted in at r outside /api/v1 and resources.
+func (a *authenticator) appAt(r *http.Request, bearer string) bool {
+	if a.o.AppBearerAt == nil || a.o.AppBearer == nil {
+		return false
+	}
+	kind, _, err := a.o.Tokens.Parse(bearer)
+	return err == nil && !isKitKind(kind) && a.o.AppBearerAt(r, kind)
 }
 
 func (a *authenticator) Authenticate(r *http.Request) (httpx.Principal, error) {
-	resource, onResource := a.resourcePath(r.URL.Path)
 	onAPI := strings.HasPrefix(r.URL.Path, "/api/v1/")
-	if h := r.Header.Get("Authorization"); h != "" && (onAPI || onResource) {
+	if h := r.Header.Get("Authorization"); h != "" {
 		scheme, bearer, ok := strings.Cut(h, " ")
 		bearer = strings.TrimSpace(bearer)
-		if !ok || !strings.EqualFold(scheme, "Bearer") || bearer == "" {
-			return nil, errFormat
+		valid := ok && strings.EqualFold(scheme, "Bearer") && bearer != ""
+		resource, onResource := "", false
+		if !onAPI {
+			resource, onResource = a.resource(r.URL.Path)
 		}
-		return a.bearer(r, bearer, resource, onResource)
+		switch {
+		case (onAPI || onResource) && !valid:
+			return nil, errFormat
+		case onAPI || onResource:
+			return a.bearer(r, bearer, resource, onResource)
+		case valid && a.appAt(r, bearer):
+			return a.bearer(r, bearer, "", false)
+		}
 	}
 	if !a.o.Sessions.HasCookie(r) {
 		return nil, nil
@@ -131,10 +149,11 @@ func (a *authenticator) bearer(r *http.Request, bearer, resource string, onResou
 		}
 		return &httpx.Caller{Kind: httpx.KindBreakGlass, Admin: true, Name: "breakglass"}, nil
 	}
+	if onResource && a.appAt(r, bearer) {
+		kind, hash, _ := a.o.Tokens.Parse(bearer)
+		return a.o.AppBearer(r, kind, hash)
+	}
 	if onResource {
-		if a.o.OAuth == nil {
-			return nil, errFormat
-		}
 		p, err := a.o.OAuth.Verify(r.Context(), bearer, resource)
 		switch {
 		case errors.Is(err, token.ErrMalformed) || errors.Is(err, token.ErrWrongKind):
@@ -178,10 +197,11 @@ func OAuthCaller(r *http.Request) (oauthas.Caller, bool) {
 }
 
 // MCPVerify is the mcpx verify function behind the chain: the chain already authenticated the bearer
-// on the resource path, so it returns the chain's principal (an agent or the admin token).
+// on the resource path, so it returns the chain's principal (an agent, the admin token, or an app
+// credential the app opted in on the resource with AuthOptions.AppBearerAt).
 func MCPVerify(ctx context.Context, _ string) (any, error) {
 	p, ok := httpx.PrincipalFrom(ctx)
-	if !ok || p.Kind != httpx.KindAgent && p.Kind != httpx.KindBreakGlass {
+	if !ok || p.Kind != httpx.KindAgent && p.Kind != httpx.KindBreakGlass && p.Kind != httpx.KindApp {
 		return nil, errors.New("handlers: no agent principal on this request")
 	}
 	return p, nil

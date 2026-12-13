@@ -223,6 +223,9 @@ func (s *Server) Verify(ctx context.Context, bearer, resourcePath string) (Princ
 	if g.RevokedAt != nil || !now.Before(g.AccessExpiresAt) || g.Resource != s.o.Issuer+resourcePath {
 		return Principal{}, ErrInvalidToken
 	}
+	if _, ok := s.resourceAt(resourcePath); !ok { // the resource is gone (e.g. its project was deleted)
+		return Principal{}, ErrInvalidToken
+	}
 	if now.Sub(g.LastUsed) >= touchEvery {
 		_ = s.s.TouchGrant(ctx, g.ID, now)
 	}

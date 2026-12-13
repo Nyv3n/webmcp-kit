@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -137,12 +138,13 @@ func (s *Server) parseAuth(r *http.Request, q url.Values) (*authRequest, *authEr
 		return a, &authError{"invalid_request", "PKCE is required: code_challenge with code_challenge_method=S256."}
 	}
 	res := q.Get("resource")
-	if res == "" && len(s.o.Resources) == 1 {
+	if res == "" && len(s.o.Resources) == 1 && s.o.ResourceFor == nil {
 		res = s.o.Issuer + s.o.Resources[0].Path
 	}
 	var ok bool
 	if a.resource, ok = s.resource(res); !ok {
-		return a, &authError{"invalid_target", "resource must be one of this server's resources, e.g. " + s.o.Issuer + s.o.Resources[0].Path + "."}
+		return a, &authError{"invalid_target", "resource must be the URL of one of this server's protected resources (" +
+			s.o.Issuer + "/<path>, as named in the resource_metadata of its 401 answer); got " + strconv.Quote(res) + "."}
 	}
 	scopes := strings.Fields(q.Get("scope"))
 	if len(scopes) == 0 {
