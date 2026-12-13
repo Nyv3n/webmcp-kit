@@ -1,0 +1,15 @@
+{
+  "tokenFile": "web/styles/tokens.css",
+  "colourFiles": [],
+  "sources": [
+    "web/*.{ts,js}",
+    "web/styles/**/*.css",
+    "web/components/**/*.{svelte,ts}",
+    "web/lib/**/*.ts",
+    "web/icons/**/*.ts",
+    "web/harness/**/*.{svelte,ts,html}",
+    "templates/**/*.html",
+    "cmd/devidp/**"
+  ],
+  "icons": "web/icons/icons.json"
+}
