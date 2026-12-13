@@ -1,7 +1,7 @@
 # Adopting webmcp-kit
 
-How an app takes the kit into use. Part 1 covers the design package (kit v0.1.0); later parts cover the server
-and auth packages and the ops templates as they are released. What changes between versions is listed in
+How an app takes the kit into use. Part 1 covers the design package (kit v0.1.0), part 2 the server and auth
+packages (kit v0.2.0); the ops templates follow in a later part. What changes between versions is listed in
 [CHANGELOG.md](../CHANGELOG.md).
 
 ## 1. Design package
@@ -127,3 +127,110 @@ Apps keep the kit's rule: the public repository holds only what is needed to bui
 Specifications, design notes, behaviour specs and agent instructions live in a separate internal repository. Public
 files (code, comments, tests, tools, configuration, public docs) never link to, mention or read internal
 material; the design check configuration names no documentation file.
+
+## 2. Server and auth packages
+
+The normative behaviour is in [auth-contract.md](auth-contract.md), the settings in [config.md](config.md) and the
+defences in [security.md](security.md). `testkit/conformance/testapp/main.go` is a complete, minimal wiring of
+every package; read it next to this part.
+
+### 2.1 Module
+
+Keep the `replace` directive of part 1.1 and move the tag to `v0.2.0`:
+
+```text
+require github.com/Nyv3n/webmcp-kit v0.2.0
+replace github.com/Nyv3n/webmcp-kit => ./webmcp-kit
+```
+
+The server packages use the OpenID Connect, OAuth 2, JOSE, MCP SDK and SQLite modules listed in the kit's
+[MANIFEST.md](../MANIFEST.md); the app's `go.sum` must hold the same versions.
+
+### 2.2 Wiring order
+
+1. **Configuration**: `l := config.NewLoader("MYAPP", os.LookupEnv, os.Environ())`, `k := config.LoadKit(l)`,
+   then the app's own settings through `l`, then `l.Finish()` (every problem at once). `check-config` uses
+   `config.RunCheck`.
+2. **Credentials**: `token.NewRegistry` with a prefix for each kit kind (`session`, `oauth_access`,
+   `oauth_refresh`, `oauth_code`, `device_code`) and for each app kind (three lower-case letters and `_`).
+3. **Logging**: `logx.New(w, k.LogLevel, logx.NewRedactor(reg.RedactPattern(), secrets, !k.LogEmails))`.
+4. **Keys and data**: `secretbox.OpenKeyFile(k.SecretKeyFile, true)`; `sqlitex.Open` with the app id and the
+   migrations (the reference schema `sqlitex.ReferenceSchema` as `0001`, the app's own after it).
+5. **Stores and services**: `audit.New`, `session.NewManager`, `templates.New(brand)`, `oauthas.New` (resources,
+   static clients, device options), then `allowlist.New` with the revoke hooks:
+   `sessions.RevokeHook()`, `oauth.RevokeHooks()...`, then the app's.
+6. **Handlers**: `handlers.Deps{…}`, `handlers.CSRFGuard(publicURL, box)`; register routes on one `http.ServeMux`
+   with `httpx.Handle`: `handlers.SignIn` at `/auth/`, `handlers.Me`, `handlers.AllowList` at
+   `/api/v1/allowlist`, `/api/v1/allowlist/` and `/api/v1/accounts/`, `audit.Handler`, `oauth.Routes`,
+   `oauth.API(mux, handlers.OAuthCaller)`, `webassets.Handler()` at `/_kit/`, the MCP endpoint
+   (`mcpx.Handler` with `Verify: handlers.MCPVerify`) and the app's routes.
+7. **Chain**: `httpx.Chain(httpx.Options{…}, mux)` with `Auth: handlers.NewAuthenticator(…)`, the CSRF guard,
+   `SignInRedirect: [{GET /device}]`, `BearerChallenge: oauth.Challenge`, and `Limits.PerRoute` raising the MCP
+   path to 4 MiB.
+
+Register every route through `httpx.Handle` or `httpx.HandleFunc`: the conformance suite checks the routes
+`httpx.Routes(mux)` returns and fails on any route that answers anonymous callers without being public.
+
+### 2.3 Store interfaces or the reference schema
+
+Each auth package defines the store it needs (`allowlist.Store`, `session.Store`, `audit.Store`,
+`oauthas.Store`). Apps that start fresh apply `sqlitex.ReferenceSchema` and use `sqlitex/store`
+(`store.New(db)`). Apps with existing tables implement the interfaces on them; the reference schema shows the
+columns, constraints and indexes the behaviour relies on (unique issuer and subject, hashed credentials,
+`prev_refresh_hash`, one pending device request per user code).
+
+### 2.4 Revoke hooks
+
+Removing a person from the allow-list or disabling the account ends everything they hold in one transaction.
+An app that issues its own credentials (deploy tokens, script credentials) adds an `allowlist.RevokeHook`:
+
+```go
+type scriptHook struct{ db *sqlitex.DB }
+
+func (scriptHook) Kind() string  { return "script" }
+func (scriptHook) Label() string { return "Script credentials" }
+func (h scriptHook) Count(ctx context.Context, accountID int64) (int, []allowlist.Item, error) { … }
+func (scriptHook) Revoke(ctx context.Context, tx *sql.Tx, accountID int64) (int, error) {
+	res, err := tx.ExecContext(ctx, `DELETE FROM app_credential WHERE account_id = ?`, accountID)
+	…
+}
+```
+
+`Count` feeds the impact preview (`GET /api/v1/allowlist/{email}/impact`, field `app`); `Revoke` runs inside
+the removal transaction, and an error rolls back the removal.
+
+### 2.5 Device sign-in for scripts
+
+Scripts get credentials through the device authorization grant. The app declares a static client
+(`oauthas.StaticClient`), the hint fields scripts may send (`DeviceOptions.Hints`), the fields the approving
+person fills in (`DeviceOptions.Form`) and `DeviceOptions.Issue`, which mints the app credential inside the
+request's transaction on the first poll after approval. `DeviceOptions.ResultPage` is usually
+`templates.Renderer.DeviceResult`. The SPA shows `DeviceApprove` from `@webmcp-kit/ui` at `#/device`; `GET /device`
+sends people there.
+
+### 2.6 App credentials on the API
+
+App credential kinds are accepted on `/api/v1` through `handlers.AuthOptions.AppBearer`, which receives the kind
+and hash of a well-formed credential and returns the principal (`*httpx.Caller` with `Kind: httpx.KindApp` and the
+owner's account) or an `*httpx.Error` with code `unauthorized`. Kit kinds are never accepted there.
+
+### 2.7 Conformance test in the app
+
+Each app runs the suite in its own tests, against its real wiring:
+
+```go
+func TestConformance(t *testing.T) {
+	idp := devidptest.Start(t, devidptest.Client{ID: "myapp", Secret: "s", Redirects: []string{base + "/auth/callback"}})
+	app := buildApp(t, idp.URL) // the same wiring as main
+	conformance.Run(t, conformance.Target{
+		Handler: app.Handler, PublicURL: base, IDP: idp, Seed: app.Seeder(), Routes: httpx.Routes(app.Mux),
+		Tokens: app.Tokens, AdminEmail: "alice@example.test", DeviceClient: "myapp-cli",
+		DeviceForm: map[string]any{"label": "ci"}, AppKinds: []token.Kind{"script"}, Logs: logs.String,
+	})
+}
+```
+
+Groups can be skipped by name (`Target.Skip`) while an app migrates; skips are listed in the test output. For a
+manual check, run `go run ./webmcp-kit/cmd/devidp -prefix MYAPP -client myapp:dev-secret:http://127.0.0.1:8080/auth/callback`
+in one terminal tab and the app with the printed settings in another, then sign in as alice (admin), as mallory
+(email not verified) and as a person who is not on the list.
