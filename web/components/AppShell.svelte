@@ -1,7 +1,8 @@
 <script lang="ts">
   // The app frame: skip link, glass header with brand, main navigation, admin menu and account menu,
   // closed by the gradient band; then the page in <main>. After each route change focus moves to the
-  // page's h1 (or main) and the document title becomes "<h1 text> · <product>". Below 640px the
+  // page's h1 (or main) and the document title becomes "<h1 text> · <product>"; an h1 that appears
+  // up to 10 seconds later (a page that loads its data first) still sets both. Below 640px the
   // navigation moves into a full-height panel behind a Menu button; from 640 to 1024px the items after
   // the third move into "More".
   import type { Snippet } from 'svelte';
@@ -40,6 +41,8 @@
   let { product, nav, current, account, accountMenu, adminMenu = [], routeKey, children, onsignout }: Props = $props();
 
   const MAIN_ITEMS = 3;
+  /** How long after a route change the shell waits for the page's h1 to appear. */
+  const H1_WAIT_MS = 10_000;
   const id = $props.id();
   const visible = $derived(nav.filter((n) => !n.admin || account?.admin));
   const overflow = $derived(visible.slice(MAIN_ITEMS));
@@ -52,17 +55,37 @@
   let phoneOpen = $state(false);
   let firstRoute = true;
 
-  // Route change: close the phone panel, set the title, move focus to the page heading.
+  // Route change: close the phone panel, set the title, move focus to the page heading. A page that
+  // loads its data first has no h1 yet: focus goes to main, and the first h1 that appears in main
+  // within H1_WAIT_MS sets the title and takes focus, unless the person has moved focus meanwhile.
   $effect(() => {
     void routeKey;
     phoneOpen = false;
-    const h1 = main?.querySelector<HTMLElement>('h1');
-    document.title = pageTitle(h1?.textContent?.trim() ?? '', product.name);
-    if (firstRoute) {
-      firstRoute = false;
-      return;
+    const first = firstRoute;
+    firstRoute = false;
+    const el = main;
+    if (!el) return;
+    const name = product.name;
+    const h1 = el.querySelector<HTMLElement>('h1');
+    document.title = pageTitle(h1?.textContent?.trim() ?? '', name);
+    if (!first) (h1 ?? el).focus();
+    if (h1) return;
+
+    const observer = new MutationObserver(() => {
+      const late = el.querySelector<HTMLElement>('h1');
+      if (!late) return;
+      stop();
+      document.title = pageTitle(late.textContent?.trim() ?? '', name);
+      const active = document.activeElement;
+      if (!first && (active === el || active === null || active === document.body)) late.focus();
+    });
+    const timer = setTimeout(() => stop(), H1_WAIT_MS);
+    function stop() {
+      observer.disconnect();
+      clearTimeout(timer);
     }
-    (h1 ?? main)?.focus();
+    observer.observe(el, { childList: true, subtree: true });
+    return stop;
   });
 
   // The phone panel: focus its first link, keep focus inside, close on Escape.
