@@ -3,7 +3,7 @@
 Every third-party artefact webmcp-kit is built from: exact version, hash, official source, vetting date and reason.
 Lockfiles (`go.sum`, `web/pnpm-lock.yaml`) are the machine-readable source and must match this file. The kit
 adds nothing its consuming apps do not already pin; every row below was vetted for Slipway on the date given
-(`specs/001-artifact-publisher/research.md` in that repo) and is carried over unchanged. Re-vet before changing
+(recorded in that repo's research notes) and is carried over unchanged. Re-vet before changing
 a pin. The AI agent never downloads any of these.
 
 ## 1. Toolchains (installed by the owner)
