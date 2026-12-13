@@ -1,0 +1,66 @@
+# Shared lint configuration of webmcp-kit and the apps built on it. Apps copy this file to their root
+# unchanged and add their own depguard rules only between "# app:begin" and "# app:end"; the gate check
+# compares everything outside that block with the kit's copy. The kit rules below select files by the
+# import path they deny, never by package directory names, so an app's own internal/config or audit
+# package is not affected. The kit's own layering rules live only in the kit's root .golangci.yml.
+version: "2"
+
+run:
+  timeout: 5m
+  tests: true
+
+linters:
+  default: standard
+  enable:
+    - bodyclose
+    - depguard
+    - errorlint
+    - gosec
+    - misspell
+    - nilerr
+    - noctx
+    - prealloc
+    - revive
+    - rowserrcheck
+    - sqlclosecheck
+    - unconvert
+    - usestdlibvars
+  settings:
+    depguard:
+      rules:
+        # kit:begin
+        kit-testkit-only-in-tests:
+          list-mode: lax
+          files:
+            - $all
+            - "!$test"
+            - "!**/testkit/**"
+            - "!**/cmd/designcheck/**"
+          deny:
+            - pkg: github.com/Nyv3n/webmcp-kit/testkit
+              desc: testkit is imported only by tests (and the design checker CLI)
+        # kit:end
+        # app:begin
+        # app:end
+    gosec:
+      excludes:
+        - G104 # covered by errcheck
+    revive:
+      rules:
+        - name: exported
+        - name: package-comments
+        - name: var-naming
+        - name: indent-error-flow
+        - name: error-strings
+        - name: error-return
+  exclusions:
+    rules:
+      - path: _test\.go
+        linters:
+          - gosec
+          - noctx
+
+formatters:
+  enable:
+    - gofmt
+    - goimports
