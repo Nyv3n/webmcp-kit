@@ -8,8 +8,9 @@ Each version names what apps must change when they move to it.
 
 ## [0.3.0] - 2026-12-14
 
-How to take it into use: [docs/adopting.md](docs/adopting.md), part 3. Tooling, container templates and a starter
-for new apps.
+How to take it into use: [docs/adopting.md](docs/adopting.md), sections 1.4 and 1.5 and part 3. Fixes for problems the
+consuming apps reported while adopting v0.1.0 and v0.2.0, run-time OAuth resources, tooling, container templates and
+a starter for new apps.
 
 ### Added
 
@@ -32,34 +33,6 @@ for new apps.
   `fmt`; shared `tooling/svelte-check.config.json`.
 - **Docs**: `docs/ops/idp-registration.md`, `docs/ops/proxy-tls.md`, `docs/ops/backup.md`, `docs/side-by-side.md`
   and part 3 of `docs/adopting.md`.
-
-### What apps must change
-
-- Nothing is required. To adopt the tooling, replace the app's own `scripts/dev.*` and setup scripts with the thin
-  wrappers of `docs/adopting.md` 3.1, add the configuration files of 3.2 and copy the shared lint, editor and git
-  settings (3.3).
-
-## [0.2.1] - 2026-12-13
-
-How to take it into use: [docs/adopting.md](docs/adopting.md), sections 1.4 and 1.5. Fixes for problems the consuming apps reported while adopting v0.1.0 and v0.2.0.
-
-### Fixed
-
-- `AppShell`: a page that loads its data before rendering its `h1` now gets its title and heading focus too.
-  After a route change focus goes to `<main>` first; the first `h1` that appears in `<main>` within 10 seconds
-  sets `document.title` and takes focus, unless the person has already moved focus. On the first route only the
-  title follows. Focus on navigation is unchanged for pages that render their `h1` at once.
-- Menus inside the glass header (account, admin, "More") are opaque (`--surface`, no backdrop filter): a backdrop
-  filter nested in the header's blurs nothing, so the page showed through sharply.
-- `createClient` looks up the global `fetch` on every request instead of binding it at creation, so a stub
-  installed later (tests) is used. An injected `fetch` option still wins.
-- `sqlitex.Open` reads an existing file's identity read-only first and refuses another app's database or a newer
-  schema before changing anything: no switch to WAL (header bytes 18/19), no change-counter bump, no `-wal`/`-shm`.
-- The shipped `tooling/.golangci.yml` no longer applies the kit's layering rules (`**/config/**`, `**/audit/**`, ...)
-  to an app's own packages with the same names; those rules live only in the kit's own root `.golangci.yml`.
-
-### Added
-
 - `Skeleton` kind `block`: one tall shape (one by default) for a chart, an editor or a preview; class
   `skeleton-block`.
 - Design check rule `exception-format` and the `Fix` field of `design.Finding`, which says how to resolve findings
@@ -82,13 +55,30 @@ How to take it into use: [docs/adopting.md](docs/adopting.md), sections 1.4 and 
 - **Breaking for the wiring**: `handlers.AuthOptions.ResourcePaths` and `oauthas.Server.ResourcePaths` are removed;
   the authenticator asks the authorization server which paths are resources.
 
+### Fixed
+
+- `AppShell`: a page that loads its data before rendering its `h1` now gets its title and heading focus too.
+  After a route change focus goes to `<main>` first; the first `h1` that appears in `<main>` within 10 seconds
+  sets `document.title` and takes focus, unless the person has already moved focus. On the first route only the
+  title follows. Focus on navigation is unchanged for pages that render their `h1` at once.
+- Menus inside the glass header (account, admin, "More") are opaque (`--surface`, no backdrop filter): a backdrop
+  filter nested in the header's blurs nothing, so the page showed through sharply.
+- `createClient` looks up the global `fetch` on every request instead of binding it at creation, so a stub
+  installed later (tests) is used. An injected `fetch` option still wins.
+- `sqlitex.Open` reads an existing file's identity read-only first and refuses another app's database or a newer
+  schema before changing anything: no switch to WAL (header bytes 18/19), no change-counter bump, no `-wal`/`-shm`.
+- The shipped `tooling/.golangci.yml` no longer applies the kit's layering rules (`**/config/**`, `**/audit/**`, ...)
+  to an app's own packages with the same names; those rules live only in the kit's own root `.golangci.yml`.
+
 ### What apps must change
 
 - Rewrite `design-exceptions.txt`: delete `:<line>` from every entry (keep one entry per file and literal). The
   check prints the replacement line for each old entry.
 - Delete `ResourcePaths: ...` from `handlers.AuthOptions` (the resources come from `oauthas.Options`).
 - Copy the new `tooling/.golangci.yml` to the app root (the gate check reports the drift until then).
-- Nothing else: pages may drop workarounds that set `document.title` or focus after loading.
+- Pages may drop workarounds that set `document.title` or focus after loading.
+- Optional: to adopt the tooling, replace the app's own `scripts/dev.*` and setup scripts with the thin wrappers of
+  `docs/adopting.md` 3.1, add the configuration files of 3.2 and copy the shared lint, editor and git settings (3.3).
 
 ## [0.2.0] - 2026-12-13
 

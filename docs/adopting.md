@@ -124,7 +124,7 @@ documentation.
   `web/src/Preview.svelte #5865f2  # imitates a third-party client on purpose`. A line accepts every occurrence of
   that exact literal in that file, so edits elsewhere in the file never make it stale. A line without a reason, or
   one whose literal no longer occurs in the file, is itself a finding (`exception-stale`).
-- Since v0.2.1 a line carries no line number. The former form `<path>:<line> <literal>  # <reason>` is refused
+- Since v0.3.0 a line carries no line number. The former form `<path>:<line> <literal>  # <reason>` is refused
   with `exception-format`, and the finding prints the line to write instead; migrate by deleting `:<line>` from
   each entry (one entry per file and literal is enough).
 - Run it as a command, `go run ./webmcp-kit/cmd/designcheck -config design.config.json` (exit 1 on findings), or
