@@ -92,8 +92,15 @@ import { loadSession, session } from '@webmcp-kit/ui/lib/session.svelte';
 
 - `AppShell` takes the product name, logo (an icon entry: `[["path", {"d": "…"}], …]` in the icon style),
   navigation, account and admin menu as props; it mounts `ConfirmHost` and `ToastHost` itself.
+- After each `routeKey` change `AppShell` sets the document title from the page's `h1` and moves focus to it. A
+  page that loads its data before rendering its `h1` needs nothing extra: focus goes to `<main>` first, and the
+  first `h1` that appears in `<main>` within 10 seconds sets the title and takes focus (unless the person has
+  already moved focus). Render exactly one `h1` per page, ideally `PageHead`.
 - The API client sends the CSRF token returned by `GET /api/v1/me` (`csrf_token`):
-  `createClient({ onUnauthorized, csrf: () => session.csrfToken })`.
+  `createClient({ onUnauthorized, csrf: () => session.csrfToken })`. Without a `fetch` option it looks up the
+  global `fetch` on every request, so a stub installed after the client was created (in tests) is used.
+- `Skeleton` kinds: `rows` (table), `cards` (card grid), `text` (lines) and `block` (one tall area such as a
+  chart, an editor or a preview).
 - Badge tones other than the kit's render the class `badge-<tone>`; the app defines it in a colour file (1.5).
 
 ### 1.5 Design check
@@ -113,13 +120,18 @@ documentation.
 
 - `colourFiles`: app files that may define colour values (for example extra badge tones), using
   `light-dark()` pairs like the tokens.
-- `exceptions`: accepted literals, one per line, each with a reason:
-  `web/src/Preview.svelte:12 #5865f2  # imitates a third-party client on purpose`. A line without a reason, or one
-  that no longer matches a finding, is itself a finding.
+- `exceptions`: accepted literals, one per line, as `<path> <literal>  # <reason>`:
+  `web/src/Preview.svelte #5865f2  # imitates a third-party client on purpose`. A line accepts every occurrence of
+  that exact literal in that file, so edits elsewhere in the file never make it stale. A line without a reason, or
+  one whose literal no longer occurs in the file, is itself a finding (`exception-stale`).
+- Since v0.2.1 a line carries no line number. The former form `<path>:<line> <literal>  # <reason>` is refused
+  with `exception-format`, and the finding prints the line to write instead; migrate by deleting `:<line>` from
+  each entry (one entry per file and literal is enough).
 - Run it as a command, `go run ./webmcp-kit/cmd/designcheck -config design.config.json` (exit 1 on findings), or
   from a Go test with `design.Run(t, cfg)` after `design.LoadConfig("design.config.json")`.
 
-Findings name file, line, literal and rule: `colour-literal`, `icon-unsafe`, `icon-unknown`, `exception-stale`.
+Findings name file, line, literal and rule: `colour-literal`, `icon-unsafe`, `icon-unknown`, `exception-stale`,
+`exception-format`; findings about the exceptions file also say how to fix them.
 
 ### 1.6 Public and internal material
 
