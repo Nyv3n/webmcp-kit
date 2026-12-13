@@ -1,0 +1,10 @@
+# Supply-chain settings: exact versions, a 7-day minimum release age, no install scripts, no exotic
+# sub-dependencies and no trust downgrades.
+minimumReleaseAge: 10080
+strictDepBuilds: true
+# No dependency needs an install script (vite 8 uses rolldown; esbuild is not installed).
+allowBuilds:
+  fsevents: false # macOS-only optional dependency; never needs to build here
+blockExoticSubdeps: true
+trustPolicy: no-downgrade
+saveExact: true
