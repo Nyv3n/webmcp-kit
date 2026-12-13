@@ -59,7 +59,13 @@ func dsn(path string, o Options, readOnly bool) string {
 
 // Open opens or creates the database at path, checks its application id and schema version and applies
 // pending migrations, each in its own transaction together with the user_version bump.
+//
+// An existing file is inspected read-only first: a database Open refuses (another app's, or a newer
+// schema) is left exactly as it was; only an accepted one is switched to WAL and migrated.
 func Open(ctx context.Context, path string, o Options) (*DB, error) {
+	if err := precheck(ctx, path, o); err != nil {
+		return nil, err
+	}
 	w, err := sql.Open("sqlite", dsn(path, o, false))
 	if err != nil {
 		return nil, fmt.Errorf("sqlitex: open %s: %w", path, err)
@@ -175,6 +181,43 @@ func Check(ctx context.Context, path string, o Options) (State, error) {
 		return StateOlder, nil
 	}
 	return StateCurrent, nil
+}
+
+// precheck reads the identity of an existing file without the WAL and other write pragmas, so a refused
+// file is never touched.
+func precheck(ctx context.Context, path string, o Options) error {
+	if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
+		return nil
+	} else if err != nil {
+		return fmt.Errorf("sqlitex: open %s: %w", path, err)
+	}
+	latest, err := countMigrations(o.Migrations)
+	if err != nil {
+		return err
+	}
+	db, err := sql.Open("sqlite", path+"?_pragma=query_only(1)")
+	if err != nil {
+		return fmt.Errorf("sqlitex: open %s: %w", path, err)
+	}
+	defer func() { _ = db.Close() }()
+	id, version, tables, err := identity(ctx, db)
+	if err != nil {
+		return fmt.Errorf("sqlitex: read identity: %w", err)
+	}
+	return refuse(id, version, tables, o.AppID, latest)
+}
+
+// refuse names why a database with this identity cannot be opened by an app with appID that knows
+// latest migrations, or returns nil.
+func refuse(id int32, version, tables int, appID int32, latest int) error {
+	fresh := id == 0 && tables == 0 && version == 0
+	switch {
+	case !fresh && id != appID:
+		return fmt.Errorf("%w: application_id is %d, expected %d; point the data directory at this app's own database", ErrForeign, id, appID)
+	case version > latest:
+		return fmt.Errorf("%w: schema version %d, this version knows %d; run the newer version or restore a backup", ErrNewer, version, latest)
+	}
+	return nil
 }
 
 type querier interface {
