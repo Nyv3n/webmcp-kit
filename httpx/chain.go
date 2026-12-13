@@ -191,7 +191,14 @@ func Chain(o Options, app http.Handler) http.Handler {
 		inner = o.CSRF.Middleware(app)
 	}
 	c.app = inner
-	return logx.AccessLog(o.Log)(c)
+	logged := logx.AccessLog(o.Log)(c)
+	// The request id and client address are set before the access log, so its line carries them.
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var b [8]byte
+		_, _ = rand.Read(b[:])
+		ctx := logx.WithRequest(r.Context(), hex.EncodeToString(b[:]), clientIP(r, o.TrustedProxies))
+		logged.ServeHTTP(w, r.WithContext(ctx))
+	})
 }
 
 type chain struct {
@@ -220,12 +227,9 @@ func (c *chain) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}()
-	// request id and client IP
-	var b [8]byte
-	_, _ = rand.Read(b[:])
-	id := hex.EncodeToString(b[:])
-	ctx := logx.WithRequest(r.Context(), id, clientIP(r, c.o.TrustedProxies))
-	ctx = problem.WithBase(ctx, c.base)
+	// request id and client IP (set by the outer handler of Chain)
+	id := RequestID(r.Context())
+	ctx := problem.WithBase(r.Context(), c.base)
 	ctx = context.WithValue(ctx, loggerKey, c.o.Log)
 	r = r.WithContext(ctx)
 	setSecurityHeaders(w.Header(), id, c.o.Hosted)
