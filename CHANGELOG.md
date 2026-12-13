@@ -6,6 +6,65 @@ Each version names what apps must change when they move to it.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-13
+
+The server and auth packages: sign-in through any OpenID Connect provider, allow-list, sessions, CSRF, OAuth 2.1
+for agents with the device grant for scripts, the HTTP chain, MCP wiring, outbound requests and the conformance
+suite. How to take it into use: [docs/adopting.md](docs/adopting.md), part 2; normative behaviour in
+[docs/auth-contract.md](docs/auth-contract.md), settings in [docs/config.md](docs/config.md), defences and
+benchmarks in [docs/security.md](docs/security.md).
+
+### Added
+
+- **Core**: `auth/token` (`Registry` of credential prefixes per kind, `New`, `Parse`, `Require`, `Hash`, `Hint`,
+  `RedactPattern`; errors `ErrMalformed`, `ErrWrongKind`), `auth/secretbox` (`New`, `OpenKeyFile`, `Seal`/`Open`
+  with string contexts, HKDF `Derive`), `config` (`Loader` with `String Required RequiredMsg Secret Int Bool
+  Duration List Renamed SetDefault Errorf Warnings Finish`, `LoadKit`, `Kit`, `RunCheck`, `WriteSettings`,
+  `Problems`, `ParseDuration`, `IsLoopbackHost`, `GoogleIssuer`), `logx` (JSON logger, `Redactor`, access log,
+  `WithRequest`/`RequestFrom`, `StatusWriter`), `audit` (`Log`, `Record`, `List`, `Sweep`, `Handler` for
+  `GET /api/v1/audit?limit&action&outcome&actor&cursor`, shared action names, `WithActor`/`ActorFrom`),
+  `sqlitex` (`Open` with application id guard, migrations, `InTx`, `Ping`, `Check` states, `Backup`,
+  `ReferenceSchema`) and `sqlitex/store` (reference stores for every auth interface).
+- **Auth**: `auth/session` (server-side sessions, idle 8 h / maximum 7 d, `RevokeHook`), `auth/oidc` (relying
+  party with state, nonce, PKCE, strict `email_verified`; sealed login state; `SafeReturnPath`),
+  `auth/allowlist` (admission rules, admin bootstrap, binding reset, last-admin guard, `RevokeHook` cascade in one
+  transaction, impact preview), `auth/csrf` (exact Origin plus HMAC token of the session hash),
+  `auth/breakglass` (hash-only operator token), `auth/oauthas` (metadata, dynamic registration with cap and
+  eviction, authorization code with S256, refresh rotation with reuse detection, revocation, consent and agents
+  REST, device authorization grant with app `Hints`/`Form` schemas and `Issue` hook, `Verify`, `RevokeHooks`,
+  `Challenge`), `auth/handlers` (`SignIn`, `Me`, `AllowList`, `NewAuthenticator`, `CSRFGuard`, `OAuthCaller`,
+  `MCPVerify`).
+- **Server**: `httpx` (`Chain` in fixed order, security headers, body limits, token buckets, client address from
+  trusted proxies, host check, RFC 9457 problems, `DecodeJSON`, `Health`, `Handle`/`HandleFunc`/`Routes`,
+  `KitPublic`, `Caller` principal), `mcpx` (stateless bearer-protected MCP handler, `ToolError`, `Result`,
+  `Instructions`), `egress` (connect-time checked outbound client), `templates` (sign-in result, device result,
+  error and development sign-in pages).
+- **Development and tests**: `cmd/devidp` (loopback-only development identity provider: alice, bob, carol, and
+  mallory with an unverified email), `testkit/devidptest`, `testkit/conformance` (`Run`, `Target`, `Seeder`,
+  groups `public headers problems signin sessions csrf allowlist credentials oauth device limits audit`) and the
+  test app `testkit/conformance/testapp`.
+- **Web**: component `DeviceApprove` (with types `DeviceField`, `DeviceFormState`).
+
+### What apps must change
+
+- Move the kit submodule to `v0.2.0`; wire the packages in the order of docs/adopting.md part 2 and run
+  `conformance.Run` in the app's tests with no skipped groups before release.
+- Settings come only from the environment (`<APP>_*`, secrets also as `_FILE`); unknown `<APP>_*` names stop the
+  start. Renamed settings (fresh installs, no compatibility names):
+  - Publisher app: `SLIPWAY_PUBLIC_BASE_URL` → `SLIPWAY_PUBLIC_URL`.
+  - Code-knowledge app: `ATLAS_LISTEN` → `ATLAS_LISTEN_ADDR`; `ATLAS_BREAKGLASS_TOKEN_FILE` →
+    `ATLAS_ADMIN_TOKEN_FILE`; `ATLAS_LIMIT_RPM` / `ATLAS_LIMIT_LOGIN_RPM` → `ATLAS_RATE_LIMIT*` for the general and
+    strict buckets (archive and batch limits stay app settings); `ATLAS_RETENTION_AUDIT_DAYS` →
+    `ATLAS_AUDIT_RETENTION_DAYS`; `ATLAS_TLS_*` are removed (apps never serve TLS).
+- Problem codes are kebab case (`invalid-input`, `rate-limited`, …) with `type` `<base>/problems/<code>`; the CSRF
+  token is `csrf_token` from `GET /api/v1/me`; the break-glass setting is `<APP>_ADMIN_TOKEN`.
+- The device verification URI is `<base>/device` (it redirects to the SPA's `#/device`), not `/#/device`.
+- Account admin and disable actions move to `PATCH /api/v1/accounts/{id}` and binding reset to
+  `POST /api/v1/allowlist/{email}/binding-reset`, replacing the apps' own user and member endpoints for those
+  fields.
+- Every route is registered with `httpx.Handle`/`HandleFunc`; credentials use the app's registered prefixes and
+  start fresh (old prefixes are not accepted).
+
 ## [0.1.0] - 2026-12-13
 
 The design package: one brand look with the blue accent, guarded by the design check. How to take it into use:
