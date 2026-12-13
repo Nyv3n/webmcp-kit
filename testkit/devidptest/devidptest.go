@@ -18,7 +18,8 @@ type Client struct {
 }
 
 // IDP is a development OpenID provider running in-process on a loopback port. It knows the fixed test
-// people alice, bob and carol (email verified) and mallory (email not verified), all @example.test.
+// people alice, bob and carol (email verified) and mallory (email not verified), plus dave, erin, frank,
+// grace, heidi, ivan and judy (email verified) for suites that need more people, all @example.test.
 type IDP struct {
 	// URL is the issuer.
 	URL string
@@ -34,7 +35,11 @@ func Start(t testing.TB, clients ...Client) *IDP {
 	for i, c := range clients {
 		cs[i] = devidp.Client{ID: c.ID, Secret: c.Secret, Redirects: c.Redirects}
 	}
-	p, err := devidp.New(devidp.Options{Issuer: issuer, Clients: cs, People: devidp.DefaultPeople()})
+	people := devidp.DefaultPeople()
+	for _, n := range []string{"Dave", "Erin", "Frank", "Grace", "Heidi", "Ivan", "Judy"} {
+		people = append(people, devidp.Person{Name: n, Email: strings.ToLower(n) + "@example.test"})
+	}
+	p, err := devidp.New(devidp.Options{Issuer: issuer, Clients: cs, People: people})
 	if err != nil {
 		t.Fatal(err)
 	}
