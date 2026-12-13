@@ -1,0 +1,5 @@
+{{define "body"}}<p class="lead">Development identity provider. Pick who you are:</p>
+<ul class="list stack-sm">
+{{range .People}}<li><a class="btn btn-full-phone" href="{{.Link}}"><strong>{{.Name}}</strong> <span class="muted">{{.Email}}</span>{{if .Note}} <span class="badge badge-warning">{{.Note}}</span>{{end}}</a></li>
+{{end}}</ul>
+<p class="muted">Never expose this provider beyond loopback.</p>{{end}}

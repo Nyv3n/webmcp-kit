@@ -1,0 +1,3 @@
+{{define "body"}}<p class="status status-{{if ge .Status 500}}error{{else}}warning{{end}}" role="alert">{{.Message}}</p>
+{{if .Retry}}<a class="btn btn-primary" href="{{.Retry}}">Try again</a>{{end}}
+<p class="muted">{{.Brand.Lead}}</p>{{end}}

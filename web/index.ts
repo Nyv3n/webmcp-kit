@@ -11,6 +11,11 @@ export { default as Button } from './components/Button.svelte';
 export { default as ConfirmHost } from './components/ConfirmHost.svelte';
 export { default as ConsentPage } from './components/ConsentPage.svelte';
 export { default as CopyButton } from './components/CopyButton.svelte';
+export {
+  default as DeviceApprove,
+  type DeviceField,
+  type DeviceFormState,
+} from './components/DeviceApprove.svelte';
 export { default as Dialog } from './components/Dialog.svelte';
 export { default as Empty } from './components/Empty.svelte';
 export { default as Field } from './components/Field.svelte';

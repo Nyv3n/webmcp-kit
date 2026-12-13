@@ -1,0 +1,2 @@
+{{define "body"}}<p class="status status-{{if lt .Status 300}}success{{else}}warning{{end}}" role="status">{{.Message}}</p>
+<p class="muted">You can close this page.</p>{{end}}
