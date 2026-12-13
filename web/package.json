@@ -15,7 +15,7 @@
       "svelte": "./index.ts",
       "default": "./index.ts"
     },
-    "./lib/*": "./lib/*",
+    "./lib/*": "./lib/*.ts",
     "./styles/*": "./styles/*",
     "./theme.js": "./theme.js",
     "./icons/icons.json": "./icons/icons.json"
