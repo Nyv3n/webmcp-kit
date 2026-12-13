@@ -1,0 +1,164 @@
+/*
+ * Design tokens: the single source of every colour, size, radius, shadow and duration.
+ * Components and apps use only these custom properties; no colour literal exists outside this file
+ * (apps may declare extra colour files, for example for their own badge tones, in design.config.json).
+ *
+ * Each colour is one light-dark(<light>, <dark>) pair. The browser picks the side from color-scheme:
+ * the operating system decides unless data-theme on <html> is "light" or "dark" (set before the first
+ * paint by theme.js).
+ */
+
+:root {
+  color-scheme: light dark;
+}
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}
+
+/* Neutrals, status and the blue accent. */
+:root {
+  --bg: light-dark(oklch(0.984 0.006 217.0), oklch(0.175 0.026 217.0));
+  --surface: light-dark(oklch(1.000 0 0), oklch(0.212 0.030 217.0));
+  --sunken: light-dark(oklch(0.958 0.010 217.0), oklch(0.148 0.022 217.0));
+  --border: light-dark(oklch(0.895 0.014 217.0), oklch(0.300 0.030 217.0));
+  --border-strong: light-dark(oklch(0.600 0.022 217.0), oklch(0.530 0.030 217.0));
+  --fg: light-dark(oklch(0.319 0.053 216.6), oklch(0.945 0.012 217.0));
+  --fg-muted: light-dark(oklch(0.500 0.030 217.0), oklch(0.745 0.025 217.0));
+
+  --success-subtle: light-dark(oklch(0.965 0.022 140.0), oklch(0.265 0.030 140.0));
+  --success-border: light-dark(oklch(0.860 0.050 140.0), oklch(0.400 0.050 140.0));
+  --success-text: light-dark(oklch(0.520 0.100 140.0), oklch(0.720 0.100 140.0));
+  --success-solid: light-dark(oklch(0.550 0.100 140.0), oklch(0.720 0.100 140.0));
+  --success-on-solid: light-dark(oklch(1.000 0 0), oklch(0.175 0.026 217.0));
+
+  --warning-subtle: light-dark(oklch(0.965 0.024 78.0), oklch(0.265 0.033 78.0));
+  --warning-border: light-dark(oklch(0.860 0.055 78.0), oklch(0.400 0.055 78.0));
+  --warning-text: light-dark(oklch(0.535 0.110 78.0), oklch(0.720 0.110 78.0));
+  --warning-solid: light-dark(oklch(0.560 0.110 78.0), oklch(0.720 0.110 78.0));
+  --warning-on-solid: light-dark(oklch(1.000 0 0), oklch(0.175 0.026 217.0));
+
+  --danger-subtle: light-dark(oklch(0.965 0.017 30.0), oklch(0.265 0.045 30.0));
+  --danger-border: light-dark(oklch(0.860 0.075 30.0), oklch(0.400 0.075 30.0));
+  --danger-text: light-dark(oklch(0.550 0.150 30.0), oklch(0.720 0.150 30.0));
+  --danger-solid: light-dark(oklch(0.560 0.150 30.0), oklch(0.720 0.150 30.0));
+  --danger-on-solid: light-dark(oklch(1.000 0 0), oklch(0.175 0.026 217.0));
+
+  /* The accent: blue, the one accent of every app built on the kit. */
+  --accent-subtle: light-dark(oklch(0.965 0.022 240.4), oklch(0.265 0.033 240.2));
+  --accent-border: light-dark(oklch(0.860 0.056 240.2), oklch(0.400 0.056 240.2));
+  --accent-text: light-dark(oklch(0.514 0.111 240.2), oklch(0.824 0.094 240.4));
+  --accent-solid: light-dark(oklch(0.514 0.111 240.2), oklch(0.824 0.094 240.4));
+  --accent-on-solid: light-dark(oklch(1.000 0 0), oklch(0.175 0.026 217.0));
+  --focus: light-dark(oklch(0.514 0.111 240.2), oklch(0.824 0.094 240.4));
+
+  /* Information uses the accent's values. */
+  --info-subtle: light-dark(oklch(0.965 0.022 240.4), oklch(0.265 0.033 240.2));
+  --info-border: light-dark(oklch(0.860 0.056 240.2), oklch(0.400 0.056 240.2));
+  --info-text: light-dark(oklch(0.514 0.111 240.2), oklch(0.824 0.094 240.4));
+
+  /*
+   * Brand gradient: fixed decorative stops, the only hex literals. Used for the header band, the
+   * title bar under page headings and card covers.
+   */
+  --gradient-stop-1: light-dark(#063944, #146ea0);
+  --gradient-stop-2: light-dark(#146ea0, #8ccefd);
+  --gradient-stop-3: light-dark(#8ccefd, #c6e7fe);
+  --gradient-brand: linear-gradient(90deg, var(--gradient-stop-1), var(--gradient-stop-2), var(--gradient-stop-3));
+
+  /* Glass: only the header, menus and the dialog backdrop. */
+  --glass-header: color-mix(in oklch, var(--surface) 82%, transparent);
+  --glass-menu: color-mix(in oklch, var(--surface) 88%, transparent);
+  --glass-backdrop: color-mix(in oklch, var(--bg) 55%, transparent);
+  --glass-blur: blur(14px) saturate(1.2);
+
+  /* Stripe texture: empty states, the sign-in page and card covers. */
+  --stripes: repeating-linear-gradient(
+    45deg,
+    color-mix(in oklch, var(--accent-solid) 10%, transparent) 0 1px,
+    transparent 1px 8px
+  );
+}
+
+/*
+ * Type, space, shape, depth and motion. Breakpoints (used in media queries, not tokens):
+ * phone below 640px, tablet 640-1024px, desktop above 1024px.
+ */
+:root {
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: ui-monospace, 'Cascadia Code', 'SF Mono', Menlo, Consolas, monospace;
+
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-md: 14px;
+  --text-lg: 16px;
+  --text-xl: 20px;
+  --text-2xl: 24px;
+  --text-3xl: 28px;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+
+  --radius-sm: 4px;
+  --radius: 6px;
+  --radius-lg: 10px;
+  --radius-pill: 999px;
+
+  --control-h: 36px;
+  --row-h: 44px;
+  --header-h: 56px;
+  --content-max: 72rem;
+
+  --shadow-float:
+    0 8px 24px color-mix(in oklch, var(--fg) 14%, transparent), 0 2px 6px color-mix(in oklch, var(--fg) 8%, transparent);
+
+  --dur-fast: 120ms;
+  --dur-base: 160ms;
+  --dur-slow: 180ms;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-fast: 0ms;
+    --dur-base: 0ms;
+    --dur-slow: 0ms;
+  }
+}
+
+/* Touch targets grow to 44px on phones. */
+@media (max-width: 639.98px) {
+  :root {
+    --control-h: 44px;
+  }
+}
+
+/* Forced colours (Windows high contrast): system colours, visible borders, no decorative band. */
+@media (forced-colors: active) {
+  :focus-visible {
+    outline-color: Highlight;
+  }
+  .btn,
+  .input,
+  .badge,
+  .card,
+  .panel,
+  .dialog,
+  .menu-pop,
+  .table-wrap {
+    border-color: CanvasText;
+  }
+  .band,
+  .title-bar {
+    display: none;
+  }
+}
