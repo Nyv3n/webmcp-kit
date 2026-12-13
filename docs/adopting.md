@@ -226,6 +226,40 @@ App credential kinds are accepted on `/api/v1` through `handlers.AuthOptions.App
 and hash of a well-formed credential and returns the principal (`*httpx.Caller` with `Kind: httpx.KindApp` and the
 owner's account) or an `*httpx.Error` with code `unauthorized`. Kit kinds are never accepted there.
 
+Outside `/api/v1` app kinds are accepted only where `handlers.AuthOptions.AppBearerAt(r, kind)` says so: on a
+resource path next to OAuth access tokens (for example connection credentials on `/p/{slug}/mcp`) or on another
+route such as a webhook. `handlers.MCPVerify` passes those app principals to the MCP handler; the app's tools decide
+what they may do. Everything else keeps the refusal of a wrong kind: 401 rule `token-format`, with the resource's
+`WWW-Authenticate` challenge on resource paths.
+
+```go
+AppBearerAt: func(r *http.Request, kind token.Kind) bool {
+	return kind == ConnKind && projectRoute.MatchString(r.URL.Path) // /p/{slug}/mcp and /p/{slug}/hook
+},
+```
+
+### 2.6a Resources created at run time
+
+An app with one MCP endpoint per project declares a resolver instead of (or next to) the fixed list. The kit's
+authenticator no longer takes a list of resource paths: it asks the authorization server, so fixed and resolved
+resources behave the same everywhere (authorize, metadata, challenge, verification).
+
+```go
+oauthas.Options{
+	Scopes: []string{"read", "write"}, // for the server metadata
+	ResourceFor: func(path string) (oauthas.Resource, bool) {
+		slug, ok := projectSlug(path) // "/p/{slug}/mcp" -> slug, only for existing projects
+		if !ok {
+			return oauthas.Resource{}, false
+		}
+		return oauthas.Resource{Path: path, Name: "Project " + slug, Scopes: []string{"read", "write"}}, true
+	},
+}
+```
+
+The resolver runs for request paths and their parents on resource requests: keep it cheap (an in-memory index or
+a cached lookup). A token is bound to the resource it was issued for; deleting a project makes its tokens invalid.
+
 ### 2.7 Conformance test in the app
 
 Each app runs the suite in its own tests, against its real wiring:
