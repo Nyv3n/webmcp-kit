@@ -23,7 +23,7 @@ func groupCSRF(t *testing.T, h *harness) {
 		t.Fatal(err)
 	}
 	c := h.client()
-	drain(h.signIn(t, c, "bob@example.test", "/"))
+	h.signIn(t, c, "bob@example.test", "/")
 	tok := h.call(t, c, "GET", "/api/v1/me", nil, false).str("csrf_token")
 	// Refusals are probed outside /auth/*, so the strict rate bucket of sign-in is not drained.
 	send := func(origin, token string) answer { return sendTo(t, h, c, "DELETE", "/api/v1/agents/0", origin, token) }
@@ -39,7 +39,7 @@ func groupCSRF(t *testing.T, h *harness) {
 	}
 	// the token belongs to the session: another session's token fails
 	other := h.client()
-	drain(h.signIn(t, other, "bob@example.test", "/"))
+	h.signIn(t, other, "bob@example.test", "/")
 	otherTok := h.call(t, other, "GET", "/api/v1/me", nil, false).str("csrf_token")
 	if otherTok == tok {
 		t.Fatal("two sessions share a CSRF token")

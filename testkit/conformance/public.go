@@ -1,6 +1,7 @@
 package conformance
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"regexp"
@@ -24,7 +25,7 @@ func groupPublic(t *testing.T, h *harness) {
 		public.HandleFunc(p, func(http.ResponseWriter, *http.Request) {})
 	}
 	isPublic := func(method, path string) bool {
-		_, pat := public.Handler(httptest.NewRequest(method, path, nil))
+		_, pat := public.Handler(httptest.NewRequestWithContext(context.Background(), method, path, nil))
 		return pat != ""
 	}
 	probes := append([]httpx.Route{

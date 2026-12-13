@@ -36,7 +36,7 @@ func groupAllowList(t *testing.T, h *harness) {
 		if err := h.tg.Seed.AllowList("dave@example.test", false); err != nil {
 			t.Fatal(err)
 		}
-		drain(h.signIn(t, bob, "dave@example.test", "/"))
+		h.signIn(t, bob, "dave@example.test", "/")
 		if a := h.call(t, bob, "GET", "/api/v1/allowlist", nil, false); a.status != http.StatusForbidden {
 			t.Fatalf("non-admin list: %d", a.status)
 		}
@@ -47,7 +47,7 @@ func groupAllowList(t *testing.T, h *harness) {
 			t.Fatal(err)
 		}
 		erin := h.client()
-		drain(h.signIn(t, erin, email, "/"))
+		h.signIn(t, erin, email, "/")
 		creds := map[string]string{}
 		for _, k := range h.tg.AppKinds {
 			c, err := h.tg.Seed.AppCredential(k, email)
@@ -109,7 +109,7 @@ func groupAllowList(t *testing.T, h *harness) {
 			t.Fatal(err)
 		}
 		frank := h.client()
-		drain(h.signIn(t, frank, email, "/"))
+		h.signIn(t, frank, email, "/")
 		me := h.call(t, frank, "GET", "/api/v1/me", nil, false)
 		id := fmt.Sprint(int64(me.json["account"].(map[string]any)["id"].(float64)))
 		if a := h.call(t, admin, "PATCH", "/api/v1/accounts/"+id, map[string]bool{"disabled": true}, true); a.status != 200 || a.json["disabled"] != true {

@@ -145,7 +145,7 @@ func dataDir(name, v string) error {
 		}
 		return nil
 	}
-	return fmt.Errorf("%s=%q: %v", name, v, err)
+	return fmt.Errorf("%s=%q: %w", name, v, err)
 }
 
 func issuerRule(k Kit) Rule {
@@ -167,7 +167,7 @@ func issuerRule(k Kit) Rule {
 func checkKeyFile(path string) error {
 	b, err := os.ReadFile(path) //nolint:gosec // G304: operator-named key file
 	if err != nil {
-		return fmt.Errorf("cannot read %s: %v", path, errors.Unwrap(err))
+		return fmt.Errorf("cannot read %s: %w", path, errors.Unwrap(err))
 	}
 	if len(b) == 32 {
 		return nil

@@ -60,7 +60,7 @@ func (d Deps) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	d.Sessions.SetCookie(w, d.Sessions.LoginCookie(), sealed, int(oidc.StateMaxAge.Seconds()))
-	http.Redirect(w, r, authURL, http.StatusFound)
+	http.Redirect(w, r, authURL, http.StatusFound) //nolint:gosec // G710: the configured provider's authorization endpoint
 }
 
 func (d Deps) logError(r *http.Request, msg string, err error) {

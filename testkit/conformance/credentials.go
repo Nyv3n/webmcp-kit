@@ -31,7 +31,6 @@ func groupCredentials(t *testing.T, h *harness) {
 	}
 	browser := h.client()
 	r := h.signIn(t, browser, "ivan@example.test", "/")
-	drain(r)
 	sessionValue := cookieNamed(r, "_session").Value
 	ag := h.agent(t, browser)
 	t.Run("format", func(t *testing.T) {

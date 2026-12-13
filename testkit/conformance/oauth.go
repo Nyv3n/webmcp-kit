@@ -73,7 +73,7 @@ func (h *harness) agent(t *testing.T, browser *http.Client) agentTokens {
 func (h *harness) resource(t *testing.T, path, bearer string) answer {
 	t.Helper()
 	body := `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"conformance","version":"1"}}}`
-	req, _ := http.NewRequest("POST", h.base+path, strings.NewReader(body)) //nolint:noctx // test client
+	req, _ := http.NewRequest(http.MethodPost, h.base+path, strings.NewReader(body)) //nolint:noctx // test client
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "application/json, text/event-stream")
 	if bearer != "" {
@@ -88,7 +88,7 @@ func groupOAuth(t *testing.T, h *harness) {
 		t.Fatal(err)
 	}
 	browser := h.client()
-	drain(h.signIn(t, browser, "grace@example.test", "/"))
+	h.signIn(t, browser, "grace@example.test", "/")
 	t.Run("metadata", func(t *testing.T) {
 		as := h.call(t, h.client(), "GET", "/.well-known/oauth-authorization-server", nil, false)
 		for k, v := range map[string]string{"issuer": h.base, "token_endpoint": h.base + "/oauth/token", "revocation_endpoint": h.base + "/oauth/revoke",

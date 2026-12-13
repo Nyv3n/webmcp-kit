@@ -66,7 +66,7 @@ func groupAudit(t *testing.T, h *harness) {
 		t.Fatal(err)
 	}
 	judy := h.client()
-	drain(h.signIn(t, judy, "judy@example.test", "/"))
+	h.signIn(t, judy, "judy@example.test", "/")
 	if a := h.call(t, judy, "GET", "/api/v1/audit", nil, false); a.status != http.StatusForbidden {
 		t.Fatalf("non-admin audit: %d", a.status)
 	}

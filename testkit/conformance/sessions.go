@@ -14,7 +14,6 @@ func groupSessions(t *testing.T, h *harness) {
 	secure := strings.HasPrefix(h.base, "https://")
 	t.Run("cookie", func(t *testing.T) {
 		r := h.signIn(t, h.client(), "bob@example.test", "/")
-		drain(r)
 		c := cookieNamed(r, "_session")
 		if c == nil {
 			t.Fatal("no session cookie")
@@ -29,11 +28,10 @@ func groupSessions(t *testing.T, h *harness) {
 	})
 	t.Run("unknown_cookie", func(t *testing.T) {
 		r := h.signIn(t, h.client(), "bob@example.test", "/")
-		drain(r)
 		name := cookieNamed(r, "_session").Name
 		forged, _, _ := h.tg.Tokens.New("session")
-		req, _ := http.NewRequest("GET", h.base+"/api/v1/me", nil) //nolint:noctx // test client
-		req.AddCookie(&http.Cookie{Name: name, Value: forged})
+		req, _ := http.NewRequest(http.MethodGet, h.base+"/api/v1/me", nil) //nolint:noctx // test client
+		req.AddCookie(&http.Cookie{Name: name, Value: forged})              //nolint:gosec // G124: a forged request cookie, not a cookie that is set
 		a := h.do(t, h.client(), req)
 		if a.status != http.StatusUnauthorized {
 			t.Fatalf("unknown session: %d", a.status)
@@ -50,7 +48,7 @@ func groupSessions(t *testing.T, h *harness) {
 	})
 	t.Run("logout", func(t *testing.T) {
 		c := h.client()
-		drain(h.signIn(t, c, "bob@example.test", "/"))
+		h.signIn(t, c, "bob@example.test", "/")
 		if a := h.call(t, c, "GET", "/api/v1/me", nil, false); a.status != 200 || a.header.Get("Cache-Control") != "no-store" {
 			t.Fatalf("me: %d", a.status)
 		}
@@ -67,7 +65,7 @@ func groupSessions(t *testing.T, h *harness) {
 	})
 	t.Run("me", func(t *testing.T) {
 		c := h.client()
-		drain(h.signIn(t, c, "bob@example.test", "/"))
+		h.signIn(t, c, "bob@example.test", "/")
 		a := h.call(t, c, "GET", "/api/v1/me", nil, false)
 		acc, _ := a.json["account"].(map[string]any)
 		if acc == nil || acc["email"] != "bob@example.test" || acc["id"] == nil || acc["name"] == nil || acc["admin"] != false || a.str("csrf_token") == "" {

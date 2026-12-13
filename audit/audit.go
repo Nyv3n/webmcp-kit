@@ -38,8 +38,8 @@ const (
 	AgentApprove        = "agent.approve"
 	AgentDeny           = "agent.deny"
 	AgentRevoke         = "agent.revoke"
-	CredentialIssue     = "credential.issue"
-	CredentialRevoke    = "credential.revoke"
+	CredentialIssue     = "credential.issue"  //nolint:gosec // G101: an audit action name, not a credential
+	CredentialRevoke    = "credential.revoke" //nolint:gosec // G101: an audit action name, not a credential
 	DeviceApprove       = "device.approve"
 	DeviceDeny          = "device.deny"
 	BreakglassUse       = "breakglass.use"

@@ -31,7 +31,7 @@ func groupLimits(t *testing.T, h *harness) {
 	t.Run("strict_bucket", func(t *testing.T) {
 		c := h.client()
 		for i := range 500 {
-			req, _ := http.NewRequest("GET", h.base+"/auth/login", nil) //nolint:noctx // test client
+			req, _ := http.NewRequest(http.MethodGet, h.base+"/auth/login", nil) //nolint:noctx // test client
 			a := h.do(t, c, req)
 			if a.status == http.StatusTooManyRequests {
 				if a.header.Get("Retry-After") == "" || a.str("type") != h.base+"/problems/rate-limited" {

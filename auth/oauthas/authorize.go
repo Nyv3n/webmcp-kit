@@ -188,7 +188,7 @@ func (s *Server) authorize(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/auth/login?return_to="+url.QueryEscape(target), http.StatusFound)
 		return
 	}
-	http.Redirect(w, r, target, http.StatusFound)
+	http.Redirect(w, r, target, http.StatusFound) //nolint:gosec // G710: always a same-origin "/#/" path
 }
 
 // consentQuery reads and validates the authorization query of the consent REST.

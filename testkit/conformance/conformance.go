@@ -2,6 +2,7 @@ package conformance
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -153,9 +154,23 @@ func (x header) RoundTrip(r *http.Request) (*http.Response, error) {
 	return x.rt.RoundTrip(r)
 }
 
-func (h *harness) signIn(t *testing.T, c *http.Client, person, returnTo string) *http.Response {
+func (h *harness) signIn(t *testing.T, c *http.Client, person, returnTo string) page {
 	t.Helper()
-	return h.tg.IDP.SignIn(t, c, h.base+"/auth/login?return_to="+url.QueryEscape(returnTo), person)
+	return read(h.tg.IDP.SignIn(t, c, h.base+"/auth/login?return_to="+url.QueryEscape(returnTo), person)) //nolint:bodyclose // read closes it
+}
+
+// page is a read and closed answer: status, headers, cookies set and body.
+type page struct {
+	status  int
+	header  http.Header
+	cookies []*http.Cookie
+	body    string
+}
+
+func read(r *http.Response) page {
+	b, _ := io.ReadAll(r.Body)
+	_ = r.Body.Close()
+	return page{status: r.StatusCode, header: r.Header, cookies: r.Cookies(), body: string(b)}
 }
 
 // person seeds email and returns a signed-in client.
@@ -166,9 +181,8 @@ func (h *harness) person(t *testing.T, email string, admin bool) *http.Client {
 	}
 	c := h.client()
 	r := h.signIn(t, c, email, "/")
-	drain(r)
-	if r.StatusCode != http.StatusFound {
-		t.Fatalf("sign-in of %s answered %d", email, r.StatusCode)
+	if r.status != http.StatusFound {
+		t.Fatalf("sign-in of %s answered %d", email, r.status)
 	}
 	return c
 }
@@ -209,7 +223,7 @@ func (h *harness) call(t *testing.T, c *http.Client, method, path string, body a
 
 func (h *harness) form(t *testing.T, c *http.Client, path string, v url.Values) answer {
 	t.Helper()
-	req, _ := http.NewRequest("POST", h.base+path, strings.NewReader(v.Encode())) //nolint:noctx // test client
+	req, _ := http.NewRequest(http.MethodPost, h.base+path, strings.NewReader(v.Encode())) //nolint:noctx // test client
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	return h.do(t, c, req)
 }
@@ -227,25 +241,28 @@ func (h *harness) do(t *testing.T, c *http.Client, req *http.Request) answer {
 	return a
 }
 
-func drain(r *http.Response) {
-	_, _ = io.Copy(io.Discard, r.Body)
-	_ = r.Body.Close()
-}
-
-func readBody(r *http.Response) string {
-	b, _ := io.ReadAll(r.Body)
-	_ = r.Body.Close()
-	return string(b)
-}
-
 // kitPublic is the fixed list of unauthenticated routes (docs/auth-contract.md section 1).
 func kitPublic() []httpx.Route { return httpx.KitPublic() }
 
-func cookieNamed(r *http.Response, suffix string) *http.Cookie {
-	for _, c := range r.Cookies() {
+func cookieNamed(r page, suffix string) *http.Cookie {
+	for _, c := range r.cookies {
 		if strings.HasSuffix(c.Name, suffix) {
 			return c
 		}
 	}
 	return nil
+}
+
+// get sends a GET with c and reads the answer.
+func get(t *testing.T, c *http.Client, u string) page {
+	t.Helper()
+	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, u, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := c.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return read(r)
 }

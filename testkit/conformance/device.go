@@ -50,7 +50,7 @@ func groupDevice(t *testing.T, h *harness) {
 		t.Fatal(err)
 	}
 	approver := h.client()
-	drain(h.signIn(t, approver, "heidi@example.test", "/"))
+	h.signIn(t, approver, "heidi@example.test", "/")
 	if a := h.call(t, approver, "GET", "/device?code="+uc, nil, false); a.status != http.StatusFound || a.header.Get("Location") != "/#/device?code="+uc {
 		t.Fatalf("/device: %d %q", a.status, a.header.Get("Location"))
 	}

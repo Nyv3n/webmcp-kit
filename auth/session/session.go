@@ -105,10 +105,10 @@ func (m *Manager) HasCookie(r *http.Request) bool {
 // FromRequest returns the live session of r. An unknown, malformed or expired cookie is ok=false
 // without error (callers expire the cookie with Clear). The session is touched at most once a minute.
 func (m *Manager) FromRequest(r *http.Request) (Session, bool, error) {
-	c, err := r.Cookie(m.name)
-	if err != nil || c.Value == "" {
+	if !m.HasCookie(r) {
 		return Session{}, false, nil
 	}
+	c, _ := r.Cookie(m.name)
 	hash, err := m.o.Tokens.Require(c.Value, token.KindSession)
 	if err != nil {
 		return Session{}, false, nil //nolint:nilerr // a malformed cookie is no session
