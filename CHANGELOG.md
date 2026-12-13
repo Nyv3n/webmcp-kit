@@ -6,6 +6,39 @@ Each version names what apps must change when they move to it.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-14
+
+How to take it into use: [docs/adopting.md](docs/adopting.md), part 3. Tooling, container templates and a starter
+for new apps.
+
+### Added
+
+- **Starter** (`starter/`): an app wired to every kit package (sign-in, allow-list, sessions, CSRF, OAuth for
+  agents, the device grant issuing a script credential, MCP with one sample tool, audit, the web app with the kit's
+  shell and admin screens) with `serve`, `check-config`, `healthcheck [-ready]` and `backup <file>`.
+  `tooling/new-app.ps1` creates an app from it and replaces every placeholder.
+- **Task runner** `tooling/tasks.ps1` and `tooling/tasks.sh` behind one-line `scripts/dev.*`, configured by
+  `tasks.config.psd1` / `tasks.config.sh`; targets `all build test bench lint fmt web web-check web-test serve
+  devidp docker docker-up demo designcheck check-kit`, all offline.
+- **Gate check** `tooling/check-kit.ps1` / `.sh`: the kit submodule present, initialised, clean, on the tag that
+  `MANIFEST.md` names, and the shared `.golangci.yml`, `.editorconfig`, `.gitattributes` unchanged.
+- **Setup** `tooling/setup/setup.ps1` / `.sh`: resumable steps `kit docker settings secrets images check start`,
+  modes `local-oidc` and `team`, TLS modes `localhost`, `acme`, `own-cert`, `own-proxy` (`CADDY_TLS_MODE`, read
+  only by Caddy and the setup), `--status`, `--redo`, `--reset`, `--yes`; `.env` and `secrets/` private to the user.
+- **Container templates**: `docker/Dockerfile.tmpl` (distroless static) and `docker/Dockerfile.cgo.tmpl`
+  (distroless cc), both offline with every base pinned by digest; `docker/Caddyfile.tmpl` and
+  `docker/compose.fragment.yaml` (hardened app service, secrets as files); renderer `tooling/render.ps1` / `.sh`.
+- **Formatting**: Prettier 3.10.2 with prettier-plugin-svelte 4.2.0 (shared `tooling/.prettierrc.json`), run by
+  `fmt`; shared `tooling/svelte-check.config.json`.
+- **Docs**: `docs/ops/idp-registration.md`, `docs/ops/proxy-tls.md`, `docs/ops/backup.md`, `docs/side-by-side.md`
+  and part 3 of `docs/adopting.md`.
+
+### What apps must change
+
+- Nothing is required. To adopt the tooling, replace the app's own `scripts/dev.*` and setup scripts with the thin
+  wrappers of `docs/adopting.md` 3.1, add the configuration files of 3.2 and copy the shared lint, editor and git
+  settings (3.3).
+
 ## [0.2.1] - 2026-12-13
 
 How to take it into use: [docs/adopting.md](docs/adopting.md), sections 1.4 and 1.5. Fixes for problems the consuming apps reported while adopting v0.1.0 and v0.2.0.
