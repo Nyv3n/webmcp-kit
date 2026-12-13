@@ -1,0 +1,26 @@
+{{define "layout"}}<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>{{.Title}} · {{.Brand.Name}}</title>
+<script src="{{.Assets.Theme}}"></script>
+<link rel="stylesheet" href="{{.Assets.Tokens}}">
+<link rel="stylesheet" href="{{.Assets.Base}}">
+<link rel="stylesheet" href="{{.Assets.Components}}">
+</head>
+<body>
+<main class="signin-page" id="main">
+<section class="signin-card" aria-labelledby="page-title">
+<div class="band" aria-hidden="true"></div>
+<div class="signin-body">
+<div class="signin-brand">{{.Logo}}<span class="page-name">{{.Brand.Name}}</span></div>
+<h1 id="page-title">{{.Title}}</h1>
+{{template "body" .}}
+</div>
+</section>
+</main>
+</body>
+</html>
+{{end}}
