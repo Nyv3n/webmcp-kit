@@ -13,6 +13,8 @@
     line-height: 1.5;
     -webkit-text-size-adjust: 100%;
     scroll-padding-top: calc(var(--header-h) + var(--space-4));
+    /* Room for the scrollbar is always kept, so the header and content do not shift between short and long pages. */
+    scrollbar-gutter: stable;
   }
 
   body {
