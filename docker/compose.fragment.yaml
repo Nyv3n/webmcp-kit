@@ -56,6 +56,9 @@ services:
 
   # Development identity provider (local-oidc mode): shares the app's network namespace, so the app and
   # the browser both reach it at http://127.0.0.1:{{DEVIDP_PORT}}. Test people only; never deploy it.
+  # Restart the stack with `docker compose up -d` (all services). Recreating only `app` (`up -d app`,
+  # `--no-deps`, `--force-recreate app`) leaves this container in the old app container's namespace, and sign-in
+  # then fails with "The identity provider cannot be reached".
   devidp:
     image: {{SLUG}}-devidp:local
     restart: unless-stopped

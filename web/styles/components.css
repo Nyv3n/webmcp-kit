@@ -1317,7 +1317,7 @@
     align-items: center;
     gap: var(--space-5);
     height: var(--header-h);
-    max-width: var(--content-max);
+    max-width: var(--content-wide);
     margin: 0 auto;
     padding: 0 var(--space-5);
   }
@@ -1438,13 +1438,12 @@
     padding: var(--space-5) var(--space-5) var(--space-8);
   }
   /* Page widths (AppShell width): wide for lists, tables, detail and explore pages; readable for forms and
-     prose. The header follows the page so its edges line up with the content. */
+     prose. The header always keeps the wide width, so it never moves when a page changes its width. */
   .app-main[data-width='wide'],
-  .app-header-inner[data-width='wide'] {
+  .app-header-inner {
     max-width: var(--content-wide);
   }
-  .app-main[data-width='readable'],
-  .app-header-inner[data-width='readable'] {
+  .app-main[data-width='readable'] {
     max-width: var(--content-max);
   }
 

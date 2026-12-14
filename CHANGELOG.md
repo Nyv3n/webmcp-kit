@@ -83,6 +83,10 @@ take it into use: [docs/adopting.md](docs/adopting.md), sections 1.3, 1.4, 2.8, 
 
 ### Fixed
 
+- The header moved when navigating between wide and readable pages, and between short and long pages: it now
+  always keeps the wide width, and the scrollbar gutter is reserved (`scrollbar-gutter: stable`).
+- The development provider service in `docker/compose.fragment.yaml` explains that the stack restarts with
+  `docker compose up -d`: recreating only `app` left the provider in the old container's network namespace.
 - Dialogs placed directly in a page body or reading column sat at the top of the window: the flow spacing
   (`.page-body > * + *`, `.reading > * + *`) overrode their auto margins. Dialogs are now left out of it.
 - A `Combobox` list opened while its dialog was still scaling in stayed misplaced; popups are placed again when

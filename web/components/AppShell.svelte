@@ -168,7 +168,7 @@
 <a class="skip-link" href="#main" onclick={skip}>Skip to content</a>
 
 <header class="app-header">
-  <div class="app-header-inner" data-width={width}>
+  <div class="app-header-inner" data-width="wide">
     <a class="brand" href={product.home}><Icon name={product.logo} size={24} /><span>{product.name}</span></a>
     <span class="page-name" aria-hidden="true">{currentLabel}</span>
 
