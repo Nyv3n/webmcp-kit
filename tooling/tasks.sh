@@ -169,7 +169,9 @@ docker_inputs() {
     rm -f "$tgz"
     fail "$tgz does not match the integrity in pnpm-lock.yaml ($got, want $want); the file was removed"
   fi
-  run go mod vendor -o "$cache/vendor"
+  # go mod vendor, plus cgo modules whose C sources sit outside Go package directories, copied whole from the
+  # verified module cache (tooling/vendor.sh).
+  run sh "$KIT_DIR/tooling/vendor.sh" "$cache/vendor" embedweb "$KIT_MAIN_PACKAGE"
   STORE=$(pnpm store path)
   [ -d "$STORE" ] || fail "pnpm store $STORE not found; run pnpm install --frozen-lockfile first"
 }

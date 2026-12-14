@@ -3,7 +3,9 @@
 # Every base image is pinned by digest. Every RUN step uses --network=none: all inputs come from the
 # host through named build contexts, prepared by the task runner (`tasks docker`):
 #
-#   vendor     Go modules         go mod vendor -o .cache/docker/vendor (checked against go.sum)
+#   vendor     Go modules         tooling/vendor.* -> .cache/docker/vendor: go mod vendor (checked against
+#                                 go.sum), plus cgo modules with C sources outside Go package directories
+#                                 copied whole from the module cache after go mod verify
 #   pnpmexe    pnpm executable    .cache/docker/pnpm/pnpm-exe.linux-x64-musl-<version>.tgz, checked
 #                                 against the integrity recorded in pnpm-lock.yaml
 #   pnpmstore  pnpm content store the host's store (holds the linux-musl bindings, see
