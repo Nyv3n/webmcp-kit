@@ -94,8 +94,15 @@
       border-color var(--dur-fast) var(--ease-out),
       color var(--dur-fast) var(--ease-out);
   }
+  /* Hover in the accent tint: table rows hover with --sunken, so a button on a hovered row still changes.
+     Every variant has its own hover rule (the kit's style tests require one). */
   .btn:hover:not(:disabled, [aria-disabled='true']) {
-    background: var(--sunken);
+    border-color: var(--accent-border);
+    background: var(--accent-subtle);
+  }
+  .btn:active:not(:disabled, [aria-disabled='true']) {
+    transform: translateY(1px);
+    border-color: var(--accent-text);
   }
   .btn:disabled,
   .btn[aria-disabled='true'] {
@@ -113,6 +120,10 @@
   }
   .btn-danger {
     color: var(--danger-text);
+  }
+  .btn-danger:hover:not(:disabled, [aria-disabled='true']) {
+    border-color: var(--danger-border);
+    background: var(--danger-subtle);
   }
   .btn-danger-solid {
     border-color: var(--danger-solid);
