@@ -151,7 +151,7 @@ function Invoke-SvelteCheck {
 function Invoke-Build {
   Run pnpm --dir $Web run build
   New-Item -ItemType Directory -Force (Join-Path $Root 'bin') | Out-Null
-  Run go build -trimpath -tags embedweb -o "bin/$($Cfg.Binary)$Exe" $Cfg.MainPackage
+  Run go build -trimpath -tags embedweb,webmcpkit_production -o "bin/$($Cfg.Binary)$Exe" $Cfg.MainPackage
 }
 
 # Read-DotEnv loads the app's own settings (<PREFIX>*) from .env into this process.
@@ -196,7 +196,7 @@ function Prepare-DockerInputs {
   $vendor = Join-Path $cache 'vendor'
   # go mod vendor, plus cgo modules whose C sources sit outside Go package directories, copied whole from the
   # verified module cache (tooling/vendor.ps1).
-  & (Join-Path $KitDir 'tooling/vendor.ps1') -Root $Root -Out $vendor -Packages $Cfg.MainPackage -Tags embedweb
+  & (Join-Path $KitDir 'tooling/vendor.ps1') -Root $Root -Out $vendor -Packages $Cfg.MainPackage -Tags embedweb,webmcpkit_production
   if ($LASTEXITCODE -ne 0) { Fail "vendoring the Go modules into $vendor failed (exit $LASTEXITCODE)" $LASTEXITCODE }
   $store = "$(pnpm store path)".Trim()
   if (-not (Test-Path $store)) { Fail "pnpm store $store not found; run pnpm install --frozen-lockfile first" }

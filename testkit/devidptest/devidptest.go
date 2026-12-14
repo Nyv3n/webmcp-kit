@@ -1,3 +1,5 @@
+//go:build !webmcpkit_production
+
 package devidptest
 
 import (
@@ -11,7 +13,7 @@ import (
 	"github.com/Nyv3n/webmcp-kit/internal/devidp"
 )
 
-// Client is a relying party the provider accepts.
+// Client is a relying party (an app) the provider accepts; redirects are matched exactly.
 type Client struct {
 	ID, Secret string
 	Redirects  []string
@@ -26,27 +28,23 @@ type IDP struct {
 	p   *devidp.Provider
 }
 
-// Start runs a provider for the test's lifetime.
+// Start runs a provider (see New) on a loopback port for the test's lifetime.
 func Start(t testing.TB, clients ...Client) *IDP {
 	t.Helper()
 	srv := httptest.NewUnstartedServer(nil)
 	issuer := "http://" + srv.Listener.Addr().String()
-	cs := make([]devidp.Client, len(clients))
-	for i, c := range clients {
-		cs[i] = devidp.Client{ID: c.ID, Secret: c.Secret, Redirects: c.Redirects}
-	}
-	people := devidp.DefaultPeople()
+	people := DefaultPeople()
 	for _, n := range []string{"Dave", "Erin", "Frank", "Grace", "Heidi", "Ivan", "Judy"} {
-		people = append(people, devidp.Person{Name: n, Email: strings.ToLower(n) + "@example.test"})
+		people = append(people, Person{Name: n, Email: strings.ToLower(n) + "@example.test"})
 	}
-	p, err := devidp.New(devidp.Options{Issuer: issuer, Clients: cs, People: people})
+	p, err := New(Options{Issuer: issuer, Clients: clients, People: people})
 	if err != nil {
 		t.Fatal(err)
 	}
 	srv.Config.Handler = p.Handler()
 	srv.Start()
 	t.Cleanup(srv.Close)
-	return &IDP{URL: issuer, p: p}
+	return &IDP{URL: issuer, p: p.p}
 }
 
 // Tamper changes the claims of every ID token issued from now on (nil: no change), to test the relying

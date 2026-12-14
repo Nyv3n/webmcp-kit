@@ -11,6 +11,24 @@ Each version names what apps must change when they move to it.
 - **Breaking**: `mcpx.Options.ResourcePath`, deprecated in 0.3.1. `mcpx.Handler` never read it: the mount point is
   the app's route and the resource comes from `oauthas.Options` (`Resources` or `ResourceFor`).
 
+### Added
+
+- `testkit/devidptest.New(Options)`: the development provider with the app's own issuer address, clients, people
+  (`Person`, `DefaultPeople`) and clock, returning a `Provider` with `Handler()` and `Issuer()`, for an app's test
+  helpers, demos and development tools. `devidptest.SignIn(ctx, client, baseURL, email)` signs a person in to a kit
+  app and returns its session cookie without `testing.TB`; `ErrNotSignedIn` when the app refuses the person.
+- Build tag `webmcpkit_production`: the task runner's `build` target, the image build (both Dockerfile templates)
+  and the vendoring for the image set `-tags embedweb,webmcpkit_production`. `testkit/devidptest` is excluded under
+  that tag, so a production binary that imports it does not compile.
+
+### Changed
+
+- `testkit/devidptest` accepts only loopback addresses: `Start` and `New` refuse an issuer that is not a plain-http
+  loopback URL and redirect URIs that are not loopback. `Start` now builds on `New`; its behaviour is unchanged.
+- Shared lint configuration (`tooling/.golangci.yml`, also the starter's copy): the `kit-testkit-only-in-tests`
+  rule denies `testkit/conformance` and `testkit/design` outside tests instead of all of `testkit`, so test helper
+  packages, demos and development tools may import `testkit/devidptest`.
+
 ### Fixed
 
 - The development provider's sign-in page was titled "Development sign-in · Development sign-in"; it is now

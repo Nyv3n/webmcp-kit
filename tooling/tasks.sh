@@ -142,7 +142,7 @@ svelte_check() {
 build() {
   run pnpm --dir "$WEB" run build
   mkdir -p "$ROOT/bin"
-  run go build -trimpath -tags embedweb -o "bin/$KIT_BINARY$EXE" "$KIT_MAIN_PACKAGE"
+  run go build -trimpath -tags embedweb,webmcpkit_production -o "bin/$KIT_BINARY$EXE" "$KIT_MAIN_PACKAGE"
 }
 
 check_kit() { sh "$KIT_DIR/tooling/check-kit.sh" "$ROOT"; }
@@ -171,7 +171,7 @@ docker_inputs() {
   fi
   # go mod vendor, plus cgo modules whose C sources sit outside Go package directories, copied whole from the
   # verified module cache (tooling/vendor.sh).
-  run sh "$KIT_DIR/tooling/vendor.sh" "$cache/vendor" embedweb "$KIT_MAIN_PACKAGE"
+  run sh "$KIT_DIR/tooling/vendor.sh" "$cache/vendor" embedweb,webmcpkit_production "$KIT_MAIN_PACKAGE"
   STORE=$(pnpm store path)
   [ -d "$STORE" ] || fail "pnpm store $STORE not found; run pnpm install --frozen-lockfile first"
 }

@@ -296,6 +296,36 @@ manual check, run `go run ./webmcp-kit/cmd/devidp -prefix MYAPP -client myapp:de
 in one terminal tab and the app with the printed settings in another, then sign in as alice (admin), as mallory
 (email not verified) and as a person who is not on the list.
 
+### 2.8 The development provider in the app's tests, demos and tools
+
+`testkit/devidptest` is the kit's development OpenID provider as a library. `Start(t, clients...)` runs it for one
+test with the fixed test people. For a test helper package, a demo or a seed script that needs its own people,
+issuer address or clock, use `New` and `SignIn`, which need no `testing.TB`:
+
+```go
+idpSrv := httptest.NewUnstartedServer(nil) // or a listener on 127.0.0.1 in a demo
+idp, err := devidptest.New(devidptest.Options{
+	Issuer:  "http://" + idpSrv.Listener.Addr().String(),
+	Clients: []devidptest.Client{{ID: "myapp", Secret: "dev-secret", Redirects: []string{base + "/auth/callback"}}},
+	People:  []devidptest.Person{{Email: "alice@example.test", Name: "Alice"}, {Email: "bob@example.test"}},
+	Now:     clock.Now, // optional: the same clock the app uses
+})
+idpSrv.Config.Handler = idp.Handler()
+idpSrv.Start()
+// start the app with <PREFIX>_OIDC_ISSUER=idp.Issuer(), client id and secret as above, then:
+cookie, err := devidptest.SignIn(ctx, nil, base, "alice@example.test") // the app's "<name>_session" cookie
+```
+
+`People` defaults to `DefaultPeople()` (alice, bob, carol, and mallory with an unverified email). `SignIn` returns
+`devidptest.ErrNotSignedIn` when the app refuses the person, and another error when the provider does not know them.
+
+The provider signs in anyone who picks a person, so it stays out of production in two ways: `New` and `Start` refuse
+an issuer that is not a plain-http loopback URL and redirect URIs that are not loopback, and every file of the package
+has the build constraint `!webmcpkit_production`. The task runner's `build` target and the image build compile the
+app with `-tags embedweb,webmcpkit_production`, so a production package that imports `devidptest` does not compile.
+The shared lint configuration allows the import outside `_test.go` files; only `testkit/conformance` and
+`testkit/design` stay test-only.
+
 ## 3. Tooling, containers and the starter
 
 A new app starts from the starter: `webmcp-kit/tooling/new-app.ps1 -Name 'Demo Board' -Slug demo -Prefix DEMO
