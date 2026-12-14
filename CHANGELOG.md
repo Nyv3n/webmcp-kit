@@ -6,6 +6,21 @@ Each version names what apps must change when they move to it.
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-12-14
+
+### Fixed
+
+- The Docker Compose file the setup writes now passes `<PREFIX>OIDC_SWITCH_PROMPT` to the app (default
+  `select_account`); before, a value in `.env` was ignored.
+
+### What apps must change
+
+- Move the pin to v1.2.1. New setups get the line. An existing deployment keeps working unchanged, because the app
+  defaults to `select_account`; to use `login` there, add
+  `<PREFIX>OIDC_SWITCH_PROMPT: ${<PREFIX>OIDC_SWITCH_PROMPT:-select_account}` under the app's `environment:` in
+  `deploy/compose.yaml` and set the value in `.env` (rerunning the setup's `settings` step also works, but asks every
+  question again and rewrites `.env`).
+
 ## [1.2.0] - 2026-12-14
 
 ### Added
