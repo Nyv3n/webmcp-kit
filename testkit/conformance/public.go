@@ -59,9 +59,18 @@ func groupPublic(t *testing.T, h *harness) {
 		}
 		t.Errorf("anonymous %s %s answered %d; only the documented public routes may answer without credentials", method, path, a.status)
 	}
-	for _, p := range []string{"/api/v1/healthz", "/api/v1/readyz", "/.well-known/oauth-authorization-server", "/.well-known/oauth-protected-resource"} {
+	public200 := []string{"/api/v1/healthz", "/api/v1/readyz", "/.well-known/oauth-authorization-server"}
+	if _, ok := h.tg.Seed.(ResourceSeeder); !ok {
+		public200 = append(public200, "/.well-known/oauth-protected-resource")
+	}
+	for _, p := range public200 {
 		if a := h.call(t, h.client(), "GET", p, nil, false); a.status != 200 {
 			t.Errorf("public %s: %d", p, a.status)
 		}
+	}
+	if _, ok := h.tg.Seed.(ResourceSeeder); ok {
+		h.admin(t)
+		path, _ := h.seededResource(t, h.tg.AdminEmail)
+		h.resourceScope(t, h.client(), path) // anonymous: the resource's own metadata is public
 	}
 }

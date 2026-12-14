@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 
@@ -30,7 +31,8 @@ type Target struct {
 	// IDP is the provider the app's OIDC client is configured with; its client must accept
 	// <PublicURL>/auth/callback.
 	IDP *devidptest.IDP
-	// Seed prepares data the suite cannot create through the API.
+	// Seed prepares data the suite cannot create through the API. An app without a fixed resource
+	// (only oauthas.Options.ResourceFor) also implements ResourceSeeder.
 	Seed Seeder
 	// Public lists the app's own unauthenticated routes (static files); the kit's list is fixed.
 	Public []httpx.Route
@@ -62,6 +64,24 @@ type Seeder interface {
 	AllowList(email string, admin bool) error
 	// AppCredential issues an app credential of kind to the account with email and returns it.
 	AppCredential(kind token.Kind, email string) (string, error)
+}
+
+// ResourceSeeder is implemented by a Seeder of an app whose OAuth resources are created at run time
+// (oauthas.Options.ResourceFor, e.g. one /p/{slug}/mcp per project) and that has no fixed resource, so
+// the bare /.well-known/oauth-protected-resource document answers 404. When Target.Seed implements it:
+//   - the oauth and credentials groups run their agents against a resource from Resource instead of the
+//     one named by the bare document (the device group issues app credentials and needs no resource);
+//   - the public group checks the resource's own metadata document (RFC 9728, path appended to
+//     /.well-known/oauth-protected-resource) instead of the bare one.
+//
+// Apps with fixed resources need not implement it; their run is unchanged. It is a separate interface
+// rather than a Target field because such a resource exists only once the app created it for someone,
+// and a separate interface keeps every existing Seeder compiling.
+type ResourceSeeder interface {
+	// Resource creates a protected resource that the person with email (allow-listed and signed in
+	// already) may use, and returns its path, e.g. "/p/conformance-grace/mcp". The suite calls it once
+	// per person.
+	Resource(email string) (path string, err error)
 }
 
 // Groups in run order. The audit group runs last and checks actions recorded by the others.
@@ -103,6 +123,36 @@ type harness struct {
 	base string
 	host string
 	addr atomic.Int64
+
+	mu        sync.Mutex
+	resources map[string]string // email -> seeded resource path
+}
+
+// seededResource returns the resource ResourceSeeder created for email, creating it on first use; ok
+// is false when the app has no ResourceSeeder.
+func (h *harness) seededResource(t *testing.T, email string) (path string, ok bool) {
+	t.Helper()
+	rs, ok := h.tg.Seed.(ResourceSeeder)
+	if !ok {
+		return "", false
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if p, done := h.resources[email]; done {
+		return p, true
+	}
+	p, err := rs.Resource(email)
+	if err != nil {
+		t.Fatalf("seed resource for %s: %v", email, err)
+	}
+	if !strings.HasPrefix(p, "/") || strings.HasPrefix(p, "/.well-known/") || strings.ContainsAny(p, "?#") {
+		t.Fatalf("seed resource for %s: path %q must be an absolute request path such as /p/x/mcp", email, p)
+	}
+	if h.resources == nil {
+		h.resources = map[string]string{}
+	}
+	h.resources[email] = p
+	return p, true
 }
 
 // inProcess sends requests for the app's host to the handler, everything else over the network.
