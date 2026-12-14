@@ -2,7 +2,8 @@
   // Who may sign in: the allow-list with its accounts. Admins add people (one-field dialog), grant or
   // remove admin, disable or enable accounts, reset a sign-in binding and remove people after seeing
   // what ends with them (sessions, agents, device requests and the app's own credentials). The filter is a
-  // Combobox: it suggests people while the admin types; choosing one, or Enter, filters the table.
+  // Combobox: the table follows what the admin types (after a pause) and the list suggests people; choosing one
+  // filters the table to that person.
   import { ApiError, errorText, type ApiClient } from '../lib/api';
   import { confirmAction } from '../lib/confirm.svelte';
   import { toast } from '../lib/toast.svelte';
@@ -95,10 +96,20 @@
     onchange?.();
   }
 
-  /** suggest answers the people matching what the admin types, for the filter's list. */
+  /**
+   * suggest answers the people matching what the admin types, for the filter's list. The first page of an
+   * answer also becomes the table: the filter applies live, after the Combobox's pause in typing, with one
+   * request for both.
+   */
   async function suggest(q: string, from: string | null): Promise<ComboboxPage> {
     const path = `/allowlist?q=${enc(q.trim())}` + (from ? `&cursor=${enc(from)}` : '');
     const page = await client.get<{ items: Entry[]; next_cursor: string | null }>(path);
+    if (from === null) {
+      applied = q.trim();
+      entries = page.items;
+      cursor = page.next_cursor;
+      error = '';
+    }
     return {
       items: page.items.map((x) => ({ value: x.email, label: x.email, detail: x.account?.name || undefined })),
       next_cursor: page.next_cursor,
