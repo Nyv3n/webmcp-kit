@@ -47,6 +47,9 @@ for audit views other than the admin log. How to take it into use: [docs/adoptin
 - The development provider's sign-in page was titled "Development sign-in · Development sign-in"; it is now
   "Development sign-in". Server pages (`templates`) leave out the ` · <brand>` suffix when the page title equals
   the brand name.
+- Setup in `local-oidc` mode built no development provider image on Windows PowerShell: the images step passed
+  `-Devidp` to the task runner as single characters, so the start step tried to pull `<slug>-devidp:local`.
+- The PowerShell task runner split a single command argument into characters, which broke `serve`.
 
 ### What apps must change
 
