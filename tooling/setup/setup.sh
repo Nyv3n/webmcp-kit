@@ -2,7 +2,10 @@
 # Resumable setup of an app on webmcp-kit (POSIX shell; same steps, flags and files as setup.ps1).
 # Apps wrap it as scripts/setup.sh. Steps: kit docker settings secrets images check start, recorded in
 # .setup-state.json (git-ignored) and skipped once done.
-#   --mode local-oidc | team   --status   --redo <step>   --reset   --yes   --root <dir>
+#   --mode local-oidc | team   --status   --redo <step>   --reset   --yes   --root <dir>   --container-inputs
+# The images step uses Go, npm and pnpm of this machine when they are there in the pinned versions, otherwise
+# throwaway containers of the pinned base images (a machine with only Docker is enough); --container-inputs
+# always uses the containers.
 # With --yes the values come from the environment under the names .env uses (<PREFIX>PUBLIC_URL,
 # <PREFIX>OIDC_ISSUER, <PREFIX>OIDC_CLIENT_ID, <PREFIX>OIDC_CLIENT_SECRET, <PREFIX>ADMIN_EMAILS,
 # <PREFIX>TRUSTED_PROXIES, CADDY_TLS_MODE, CADDY_CERT_FILE, CADDY_KEY_FILE, PUBLISH_ADDR).
@@ -24,6 +27,7 @@ while [ $# -gt 0 ]; do
     --reset) OPT_RESET=yes ;;
     --yes) OPT_YES=yes ;;
     --root) ROOT=$2; shift ;;
+    --container-inputs) export KIT_CONTAINER_INPUTS=yes ;;
     *) echo "setup: unknown option '$1' (see the header of setup.sh)"; exit 2 ;;
   esac
   shift

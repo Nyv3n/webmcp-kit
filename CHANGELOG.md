@@ -6,6 +6,22 @@ Each version names what apps must change when they move to it.
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-14
+
+### Added
+
+- The setup and `tasks docker` build the image on a machine with only Docker. Each of the three build inputs (pnpm
+  executable, Go vendor directory, pnpm store) comes from the host tool when it is there in the right version, as
+  before, otherwise from a throwaway container of the Dockerfile template's own pinned node or golang image, with
+  network for that step only (`tooling/inputs.sh`, `inputs.ps1`). The output names the path per input. `docker
+  -ContainerInputs`, setup `--container-inputs` or `KIT_CONTAINER_INPUTS=yes` force the containers. The image build
+  stays offline and pinned, and both paths give the same image.
+
+### What apps must change
+
+- Nothing. Move the pin to v1.1.0; apps whose own docs list Go, Node and pnpm as setup requirements can say that
+  Docker is enough.
+
 ## [1.0.0] - 2026-12-14
 
 The stable release: the public API (Go packages outside `internal/`, components and their props, classes, tokens,
