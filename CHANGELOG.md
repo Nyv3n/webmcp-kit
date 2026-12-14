@@ -6,6 +6,26 @@ Each version names what apps must change when they move to it.
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-14
+
+### Added
+
+- Switching accounts. Providers such as Google keep their own session, so after a sign-out the next sign-in used to
+  return the same account at once. Now `POST /auth/logout` sets a sign-out marker cookie (`<name>_signedout`), and the
+  next `GET /auth/login` sends `prompt=select_account`, which shows the provider's account chooser; a successful
+  sign-in clears the marker. `GET /auth/login?account=choose` asks for the chooser explicitly: the sign-in card's new
+  "Use another account" link, `AppShell`'s new "Switch account" menu item (sign out, then the chooser) and the retry
+  link of "Access not granted" use it.
+- `oidc.ChooseAccount()` for `RP.Begin` (now variadic; existing calls are unchanged), `oidc.Config.SwitchPrompt`,
+  `session.Manager.SignedOutCookie()`, setting `<PREFIX>OIDC_SWITCH_PROMPT` (`select_account` default, or `login`) in
+  `config.OIDC.SwitchPrompt`.
+
+### What apps must change
+
+- Recommended: pass `SwitchPrompt: k.OIDC.SwitchPrompt` in the app's `oidc.Config`, so the setting takes effect;
+  without it the kit uses `select_account`. Nothing else: the menu item and the link come with `AppShell` and
+  `SignInCard`.
+
 ## [1.1.0] - 2026-12-14
 
 ### Added
