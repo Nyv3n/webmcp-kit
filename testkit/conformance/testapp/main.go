@@ -228,7 +228,6 @@ func buildVariant(ctx context.Context, k config.Kit, logw io.Writer, v variant) 
 		})
 	} else {
 		httpx.Handle(mux, "/mcp", mcpx.Handler(newMCP, mcpx.Options{
-			ResourcePath:        "/mcp",
 			ResourceMetadataURL: base + "/.well-known/oauth-protected-resource/mcp",
 			Verify:              handlers.MCPVerify,
 		}))
