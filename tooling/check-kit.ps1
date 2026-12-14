@@ -80,5 +80,17 @@ foreach ($f in '.golangci.yml', '.editorconfig', '.gitattributes') {
 }
 
 if ($problems.Count -gt 0) { Stop-Gate ($problems -join "`n") }
+
+# Warning only: without the kit commands in go.mod's tool block, go mod vendor leaves them out and the image
+# build (-mod=vendor) cannot build devidp.
+$goMod = Join-Path $Root 'go.mod'
+if (Test-Path $goMod) {
+  $text = [IO.File]::ReadAllText($goMod)
+  $missing = @('designcheck', 'devidp' | ForEach-Object { "github.com/Nyv3n/webmcp-kit/cmd/$_" } |
+      Where-Object { $text -notmatch "(?m)^[ \t]*(tool[ \t]+)?$([regex]::Escape($_))[ \t]*(//.*)?\r?$" })
+  if ($missing.Count -gt 0) {
+    Write-Host "check-kit: warning: go.mod has no tool line for $($missing -join ', '); without it go mod vendor leaves the command out and the image build (-mod=vendor) fails. Add the block of webmcp-kit/starter/go.mod:`n  tool (`n`tgithub.com/Nyv3n/webmcp-kit/cmd/designcheck`n`tgithub.com/Nyv3n/webmcp-kit/cmd/devidp`n  )" -ForegroundColor Yellow
+  }
+}
 Write-Host "check-kit: ok (webmcp-kit $tag, $commit)"
 exit 0

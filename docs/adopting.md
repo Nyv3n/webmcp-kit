@@ -355,6 +355,17 @@ linux/amd64. The build is offline: every base image is pinned by digest, and Go 
 pnpm executable (checked against the integrity in `pnpm-lock.yaml`) and the pnpm store come in as build contexts.
 `-Devidp` also builds the development provider image for local-oidc mode.
 
+The image builds the kit's `devidp` from the vendored modules (`-mod=vendor`), so the app's `go.mod` must name the
+kit commands in its tool block, as the starter's does; otherwise `go mod vendor` leaves them out and the build fails.
+`check-kit` warns when a line is missing.
+
+```
+tool (
+	github.com/Nyv3n/webmcp-kit/cmd/designcheck
+	github.com/Nyv3n/webmcp-kit/cmd/devidp
+)
+```
+
 Go modules come in through `tooling/vendor.ps1` / `vendor.sh`: `go mod vendor`, then, for cgo builds, every module
 that provides a cgo package to `MainPackage` (linux/amd64, tag `embedweb`) and keeps C, C++, assembly or header files
 in directories without Go files (which `go mod vendor` drops, e.g. a tree-sitter grammar's `src/parser.c` and
