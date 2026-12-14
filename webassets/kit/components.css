@@ -1176,6 +1176,22 @@
   .page-title .lead {
     margin-top: var(--space-3);
   }
+  /* Back link of a detail page, above the h1; the chevron points left. */
+  .page-back {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    margin-bottom: var(--space-2);
+    font-size: var(--text-sm);
+    font-weight: 500;
+    text-decoration: none;
+  }
+  .page-back:hover {
+    text-decoration: underline;
+  }
+  .page-back > .icon {
+    transform: rotate(90deg);
+  }
   .page-actions {
     display: flex;
     flex-wrap: wrap;
