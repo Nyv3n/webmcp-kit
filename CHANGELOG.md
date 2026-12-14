@@ -63,6 +63,9 @@ take it into use: [docs/adopting.md](docs/adopting.md), sections 1.3, 1.4, 2.8, 
 
 ### Changed
 
+- The audit log's `action` and `actor` filters (`audit.Filter`, `GET /audit`, the SQLite store) match any part of
+  the stored value, ignoring case, so typing "alice" finds `alice@…` and `user:alice@…`. The action filter accepts a
+  partial name (rule `action-filter`: up to 64 letters, `_` and dots) instead of a whole `area.verb`.
 - `AuditTable` filters apply live: action and outcome choices at once, typed text after a 250 ms pause, Enter at
   once. The Filter button is gone. Every kit filter and search field is live; apps follow the same rule.
 - `AppShell` content is wide by default (`--content-wide`, about 1600px) instead of capped at `--content-max`

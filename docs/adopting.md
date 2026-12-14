@@ -131,7 +131,9 @@ import { loadSession, session } from '@webmcp-kit/ui/lib/session.svelte';
   `GET <path>?limit=<n>[&action=&outcome=&actor=][&cursor=]` with `{ "items": [...], "next_cursor": string | null }`,
   each item shaped like the kit's audit entries (`id`, `at`, `actor`, `action`, `target`, `outcome` `ok`/`denied`/
   `failed`, `detail` object; `audit.Handler` answers exactly this). `filters={false}` hides the action, outcome
-  and actor form for an endpoint that does not filter. The table starts again from the first page when `path` changes.
+  and actor form for an endpoint that does not filter. `action` and `actor` match any part of the stored value,
+  ignoring case, since the table filters while someone types; an app endpoint should match the same way. The table
+  starts again from the first page when `path` changes.
 - **Sign-out** belongs to the kit: the account menu's "Sign out" calls `signOut()` (from `@webmcp-kit/ui`), which
   posts to the kit's real route `POST /auth/logout` (outside `/api/v1`, so never through the app's API client) with
   the CSRF token. It resolves only when the server confirmed (2xx) and then clears the session; otherwise it throws

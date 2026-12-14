@@ -31,7 +31,8 @@ func (s *Audit) Append(ctx context.Context, tx *sql.Tx, e audit.Entry) error {
 	return err
 }
 
-// List returns entries newest first; the cursor is the id of the last entry of the previous page.
+// List returns entries newest first; the cursor is the id of the last entry of the previous page. Action and actor
+// match any part of the stored value, ignoring case, so a filter can apply while someone types.
 func (s *Audit) List(ctx context.Context, f audit.Filter) ([]audit.Entry, string, error) {
 	q := `SELECT id, at, actor_id, actor, action, target_type, target, outcome, remote_addr, request_id, detail FROM audit_entry WHERE 1 = 1`
 	var args []any
@@ -44,7 +45,7 @@ func (s *Audit) List(ctx context.Context, f audit.Filter) ([]audit.Entry, string
 		args = append(args, c)
 	}
 	if f.Action != "" {
-		q += ` AND action = ?`
+		q += ` AND instr(lower(action), lower(?)) > 0`
 		args = append(args, f.Action)
 	}
 	if f.Outcome != "" {
@@ -52,7 +53,7 @@ func (s *Audit) List(ctx context.Context, f audit.Filter) ([]audit.Entry, string
 		args = append(args, f.Outcome)
 	}
 	if f.Actor != "" {
-		q += ` AND actor = ?`
+		q += ` AND instr(lower(actor), lower(?)) > 0`
 		args = append(args, f.Actor)
 	}
 	limit := f.Limit
