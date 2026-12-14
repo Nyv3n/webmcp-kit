@@ -4,7 +4,8 @@
   // page's h1 (or main) and the document title becomes "<h1 text> · <product>"; an h1 that appears
   // up to 10 seconds later (a page that loads its data first) still sets both. Below 640px the
   // navigation moves into a full-height panel behind a Menu button; from 640 to 1024px the items after
-  // the third move into "More". The account menu ends with Sign out, which calls the kit's signOut():
+  // the third move into "More". The account menu ends with Switch account and Sign out, which call the kit's
+  // signOut():
   // when the server does not confirm, the menu stays open with the error and the person stays signed in.
   // Every page has the same width as the header; paragraphs and form fields cap their own length.
   import type { Snippet } from 'svelte';
@@ -12,6 +13,7 @@
   import { errorText } from '../lib/api';
   import { pageTitle } from '../lib/router';
   import { signOut } from '../lib/session.svelte';
+  import { navigate } from '../lib/navigate';
   import Badge from './Badge.svelte';
   import ConfirmHost from './ConfirmHost.svelte';
   import Icon from './Icon.svelte';
@@ -66,7 +68,9 @@
   let signingOut = $state(false);
   let signOutError = $state('');
 
-  async function onsignout() {
+  // endSession signs out through the kit; on success then() runs: onsignedout for "Sign out", the provider's
+  // account chooser for "Switch account" (the provider would otherwise sign the person in again at once).
+  async function endSession(then: () => void) {
     if (signingOut) return;
     signingOut = true;
     signOutError = '';
@@ -78,8 +82,10 @@
     } finally {
       signingOut = false;
     }
-    onsignedout?.();
+    then();
   }
+  const onsignout = () => endSession(() => onsignedout?.());
+  const onswitch = () => endSession(() => navigate('/auth/login?account=choose&return_to=%2F'));
 
   // Route change: close the phone panel, set the title, move focus to the page heading. A page that
   // loads its data first has no h1 yet: focus goes to main, and the first h1 that appears in main
@@ -226,6 +232,9 @@
           <ThemeSelect />
           <hr class="menu-sep" />
           {#if signOutError}<div class="menu-status"><Status>{signOutError}</Status></div>{/if}
+          <button type="button" class="menu-item" data-menu-keep aria-busy={signingOut} aria-disabled={signingOut || undefined} onclick={onswitch}>
+            <Icon name="users" size={18} />Switch account
+          </button>
           <button type="button" class="menu-item" data-menu-keep aria-busy={signingOut} aria-disabled={signingOut || undefined} onclick={onsignout}>
             <Icon name="log-out" size={18} />Sign out
           </button>

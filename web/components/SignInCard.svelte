@@ -1,5 +1,6 @@
 <script lang="ts">
-  // The sign-in screen: product name and logo, one sentence, and one button to the identity provider.
+  // The sign-in screen: product name and logo, one sentence, and one button to the identity provider; "Use another
+  // account" asks the provider for its account chooser instead of the account it remembers.
   import type { Snippet } from 'svelte';
   import type { Icon as IconEntry } from '../icons';
   import Button from './Button.svelte';
@@ -19,6 +20,7 @@
 
   const id = $props.id();
   const login = $derived(`/auth/login?return_to=${encodeURIComponent(returnTo)}`);
+  const other = $derived(`/auth/login?account=choose&return_to=${encodeURIComponent(returnTo)}`);
 </script>
 
 <main class="signin-page" id="main">
@@ -29,6 +31,7 @@
       <p class="lead">{lead}</p>
       {#if reason}<Status kind="warning">{@render reason()}</Status>{/if}
       <Button icon="key-round" variant="primary" full href={login}>Sign in</Button>
+      <a class="btn btn-link" href={other}>Use another account</a>
       <p class="muted">Only people an administrator allowed can sign in.</p>
     </div>
   </section>
