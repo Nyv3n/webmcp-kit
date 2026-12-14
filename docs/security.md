@@ -64,7 +64,7 @@ same `<area>.<verb>` form. Entries never hold secrets.
 | `headers` | security headers on every kind of answer, HSTS only when hosted, no `Server` |
 | `problems` | RFC 9457 fields, `request_id` equal to `X-Request-ID`, field and rule on invalid input |
 | `signin` | success and cookies, refusal pages, cancelled and expired sign-ins, return path rules, binding and reset |
-| `sessions` | cookie attributes, unknown cookie, logout, `GET /api/v1/me` |
+| `sessions` | cookie attributes, unknown cookie, logout (the old session cookie is refused afterwards), `GET /api/v1/me` |
 | `csrf` | Origin and token rules, token bound to the session |
 | `allowlist` | REST rows, removal cascade over kit and app kinds, impact equals what removal ends, accounts |
 | `credentials` | prefix registry, credential format, wrong kind per surface, redaction in logs |
