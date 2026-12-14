@@ -51,10 +51,11 @@ type Options struct {
 
 // Manager starts, checks and ends sessions.
 type Manager struct {
-	s     Store
-	o     Options
-	name  string
-	login string
+	s         Store
+	o         Options
+	name      string
+	login     string
+	signedOut string
 }
 
 // NewManager returns a manager.
@@ -64,11 +65,19 @@ func NewManager(s Store, o Options) *Manager {
 	}
 	m := &Manager{s: s, o: o}
 	m.name, m.login = CookieNames(o.CookieName, o.Secure)
+	m.signedOut = o.CookieName + "_signedout"
+	if o.Secure {
+		m.signedOut = "__Host-" + m.signedOut
+	}
 	return m
 }
 
 // LoginCookie returns the name of the login-state cookie.
 func (m *Manager) LoginCookie() string { return m.login }
+
+// SignedOutCookie returns the name of the cookie that marks a sign-out ("<name>_signedout", __Host- prefixed
+// on https): the next sign-in then asks the provider for its account chooser.
+func (m *Manager) SignedOutCookie() string { return m.signedOut }
 
 // Secure reports whether cookies are set with Secure.
 func (m *Manager) Secure() bool { return m.o.Secure }

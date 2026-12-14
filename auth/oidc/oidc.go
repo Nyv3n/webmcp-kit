@@ -37,6 +37,10 @@ type Config struct {
 	HTTPClient *http.Client
 	// Now is the clock (default time.Now).
 	Now func() time.Time
+	// SwitchPrompt is the OpenID Connect prompt that asks the provider for its account chooser when a person
+	// wants to switch accounts (ChooseAccount): "select_account" (default; Google, Microsoft Entra, Keycloak)
+	// or "login" for providers without select_account.
+	SwitchPrompt string
 }
 
 // Identity is a verified sign-in. EmailVerified is true only when the ID token says so as a boolean.
@@ -76,6 +80,9 @@ func New(cfg Config) *RP {
 	if cfg.Now == nil {
 		cfg.Now = time.Now
 	}
+	if cfg.SwitchPrompt == "" {
+		cfg.SwitchPrompt = "select_account"
+	}
 	cfg.Issuer = strings.TrimSuffix(cfg.Issuer, "/")
 	return &RP{cfg: cfg}
 }
@@ -105,16 +112,33 @@ func (r *RP) discover(ctx context.Context) (oauth2.Config, *gooidc.IDTokenVerifi
 	return r.oauth, r.verifier, nil
 }
 
+// BeginOption changes how a sign-in starts (ChooseAccount).
+type BeginOption func(*beginOptions)
+
+type beginOptions struct{ chooseAccount bool }
+
+// ChooseAccount asks the provider to show its account chooser (Config.SwitchPrompt) instead of signing the
+// person in again with the account it remembers: for switching accounts after a sign-out.
+func ChooseAccount() BeginOption { return func(o *beginOptions) { o.chooseAccount = true } }
+
 // Begin starts a sign-in: state, nonce and PKCE verifier (32 random bytes each, S256) and the provider
 // URL to redirect to. returnTo must already be sanitised (SafeReturnPath).
-func (r *RP) Begin(ctx context.Context, returnTo string) (string, LoginState, error) {
+func (r *RP) Begin(ctx context.Context, returnTo string, opts ...BeginOption) (string, LoginState, error) {
+	var bo beginOptions
+	for _, o := range opts {
+		o(&bo)
+	}
 	oc, _, err := r.discover(ctx)
 	if err != nil {
 		return "", LoginState{}, err
 	}
 	st := LoginState{State: oauth2.GenerateVerifier(), Nonce: oauth2.GenerateVerifier(), Verifier: oauth2.GenerateVerifier(),
 		ReturnTo: returnTo, Created: r.cfg.Now().UTC()}
-	return oc.AuthCodeURL(st.State, gooidc.Nonce(st.Nonce), oauth2.S256ChallengeOption(st.Verifier)), st, nil
+	params := []oauth2.AuthCodeOption{gooidc.Nonce(st.Nonce), oauth2.S256ChallengeOption(st.Verifier)}
+	if bo.chooseAccount {
+		params = append(params, oauth2.SetAuthURLParam("prompt", r.cfg.SwitchPrompt))
+	}
+	return oc.AuthCodeURL(st.State, params...), st, nil
 }
 
 // Finish checks state (constant time), exchanges the code with the verifier and verifies the ID token:

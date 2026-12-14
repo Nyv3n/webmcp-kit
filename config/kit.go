@@ -45,7 +45,11 @@ type Kit struct {
 }
 
 // OIDC is the identity provider client.
-type OIDC struct{ Issuer, ClientID, ClientSecret string }
+type OIDC struct {
+	Issuer, ClientID, ClientSecret string
+	// SwitchPrompt is the prompt that asks for the account chooser (oidc.Config.SwitchPrompt).
+	SwitchPrompt string
+}
 
 // Setting is one effective setting for check-config output.
 type Setting struct{ Name, Value string }
@@ -70,6 +74,12 @@ func LoadKit(l *Loader) Kit {
 	k.OIDC.ClientID = l.RequiredMsg("OIDC_CLIENT_ID", fmt.Sprintf(
 		"%s is required: register a client at the identity provider with the redirect URI %s", l.Name("OIDC_CLIENT_ID"), redirect))
 	k.OIDC.ClientSecret = l.Secret("OIDC_CLIENT_SECRET", true, 0)
+	switch p := l.String("OIDC_SWITCH_PROMPT", "select_account"); p {
+	case "select_account", "login":
+		k.OIDC.SwitchPrompt = p
+	default:
+		l.problem("%s=%q must be select_account or login (the prompt that shows the provider's account chooser)", l.Name("OIDC_SWITCH_PROMPT"), p)
+	}
 	if v := l.RequiredMsg("ADMIN_EMAILS", fmt.Sprintf("%s is required: at least one full email address of an admin", l.Name("ADMIN_EMAILS")), Emails()); v != "" {
 		for _, e := range strings.Split(v, ",") {
 			if e = strings.ToLower(strings.TrimSpace(e)); e != "" {
@@ -233,6 +243,7 @@ func (k Kit) Effective() []Setting {
 		{n("OIDC_ISSUER"), k.OIDC.Issuer},
 		{n("OIDC_CLIENT_ID"), k.OIDC.ClientID},
 		{n("OIDC_CLIENT_SECRET"), secret(k.OIDC.ClientSecret)},
+		{n("OIDC_SWITCH_PROMPT"), k.OIDC.SwitchPrompt},
 		{n("ADMIN_EMAILS"), strings.Join(k.AdminEmails, ",")},
 		{n("ADMIN_TOKEN"), secret(k.AdminToken)},
 		{n("ADMIN_TOKEN_DISABLED"), strconv.FormatBool(k.AdminTokenDisabled)},

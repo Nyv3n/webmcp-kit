@@ -24,6 +24,14 @@ func SignIn(d Deps) http.Handler {
 
 func retry(returnTo string) string { return "/auth/login?return_to=" + url.QueryEscape(returnTo) }
 
+// chooseRetry is the retry link that asks the provider for its account chooser (after "Access not granted").
+func chooseRetry(returnTo string) string {
+	return "/auth/login?account=choose&return_to=" + url.QueryEscape(returnTo)
+}
+
+// signedOutMaxAge is how long a sign-out asks the next sign-in for the account chooser.
+const signedOutMaxAge = 30 * 24 * 3600
+
 func (d Deps) refuse(w http.ResponseWriter, r *http.Request, status int, title, message, retryTo, reason string,
 	outcome audit.Outcome, detail map[string]any) {
 	if detail == nil {
@@ -38,7 +46,10 @@ func (d Deps) refuse(w http.ResponseWriter, r *http.Request, status int, title, 
 		_ = d.Audit.Record(r.Context(), nil, e)
 	}
 	link := ""
-	if retryTo != "" {
+	switch {
+	case strings.HasPrefix(retryTo, "/auth/login?"):
+		link = retryTo // a complete sign-in link (chooseRetry)
+	case retryTo != "":
 		link = retry(retryTo)
 	}
 	d.Pages.SignInResult(w, status, title, message, link)
@@ -46,7 +57,14 @@ func (d Deps) refuse(w http.ResponseWriter, r *http.Request, status int, title, 
 
 func (d Deps) login(w http.ResponseWriter, r *http.Request) {
 	returnTo := oidc.SafeReturnPath(r.URL.Query().Get("return_to"))
-	authURL, st, err := d.RP.Begin(r.Context(), returnTo)
+	// The provider's account chooser after a sign-out (marker cookie) or when asked for ("Use another account"),
+	// so a person can switch accounts instead of being signed in again with the one the provider remembers.
+	var opts []oidc.BeginOption
+	_, signedOut := r.Cookie(d.Sessions.SignedOutCookie())
+	if r.URL.Query().Get("account") == "choose" || signedOut == nil {
+		opts = append(opts, oidc.ChooseAccount())
+	}
+	authURL, st, err := d.RP.Begin(r.Context(), returnTo, opts...)
 	if err != nil {
 		d.logError(r, "sign-in start failed", err)
 		d.refuse(w, r, http.StatusServiceUnavailable, "Sign-in is unavailable",
@@ -120,7 +138,7 @@ func (d Deps) callback(w http.ResponseWriter, r *http.Request) {
 		if ref.Reason == "issuer-mismatch" {
 			msg = "Ask an admin to reset your sign-in."
 		}
-		d.refuse(w, r, http.StatusForbidden, "Access not granted", msg, "", ref.Reason, audit.Denied, map[string]any{"email": email})
+		d.refuse(w, r, http.StatusForbidden, "Access not granted", msg, chooseRetry("/"), ref.Reason, audit.Denied, map[string]any{"email": email})
 		return
 	}
 	if err == nil {
@@ -132,6 +150,7 @@ func (d Deps) callback(w http.ResponseWriter, r *http.Request) {
 			"internal", audit.Failed, map[string]any{"email": email})
 		return
 	}
+	d.Sessions.SetCookie(w, d.Sessions.SignedOutCookie(), "", -1)
 	if d.Audit != nil {
 		accID := acc.ID
 		_ = d.Audit.Record(r.Context(), nil, audit.Entry{Action: audit.SigninOK, Outcome: audit.OK, Actor: acc.Email, ActorID: &accID,
@@ -150,6 +169,7 @@ func (d Deps) logout(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteProblem(w, r, err)
 		return
 	}
+	d.Sessions.SetCookie(w, d.Sessions.SignedOutCookie(), "1", signedOutMaxAge)
 	if d.Audit != nil {
 		id := p.AccountID
 		_ = d.Audit.Record(r.Context(), nil, audit.Entry{Action: audit.Signout, Outcome: audit.OK, Actor: p.Email, ActorID: &id,
