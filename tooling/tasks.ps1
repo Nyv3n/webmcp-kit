@@ -83,7 +83,7 @@ $Docker = if ($env:KIT_DOCKER) { $env:KIT_DOCKER } else { 'docker' }
 function Run {
   # No param block: arguments such as -s or --target reach the command unchanged.
   $exe = $args[0]
-  $rest = if ($args.Count -gt 1) { $args[1..($args.Count - 1)] } else { @() }
+  $rest = @(if ($args.Count -gt 1) { $args[1..($args.Count - 1)] })
   & $exe @rest
   if ($LASTEXITCODE -ne 0) { Fail "$exe $($rest -join ' ') failed (exit $LASTEXITCODE)" $LASTEXITCODE }
 }
