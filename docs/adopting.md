@@ -1,8 +1,8 @@
 # Adopting webmcp-kit
 
 How an app takes the kit into use. Part 1 covers the design package (kit v0.1.0), part 2 the server and auth
-packages (kit v0.2.0), part 3 the tooling, container templates and the starter (kit v0.3.0). What changes between versions is listed in
-[CHANGELOG.md](../CHANGELOG.md).
+packages (kit v0.2.0), part 3 the tooling, container templates and the starter (kit v0.3.0), part 4 the versioning
+policy from kit v1.0.0 on. What changes between versions is listed in [CHANGELOG.md](../CHANGELOG.md).
 
 ## 1. Design package
 
@@ -437,3 +437,25 @@ and `secrets/` are readable by the current user only.
 ### 3.7 Side by side
 
 What "both apps conform" means at kit v1.0.0: [side-by-side.md](side-by-side.md).
+
+## 4. Versions and upgrades
+
+From v1.0.0 the kit follows [Semantic Versioning](https://semver.org/) for its whole public API: exported Go
+identifiers of every package outside `internal/`, Svelte components and their props, the `@webmcp-kit/ui` exports,
+CSS class and token names, the settings names under the app's prefix, the HTML templates, the auth contract
+([auth-contract.md](auth-contract.md)), the task runner targets and config keys, the setup script's options, the
+Dockerfile and compose templates and their parameters, and the shared lint, editor and git settings.
+
+- **MAJOR** (`v2.0.0`): something an app relies on is removed, renamed or behaves differently in a way that can break
+  it (including a stricter security default an app must act on). The commit carries `!`, and the changelog's
+  "What apps must change" says exactly what to do.
+- **MINOR** (`v1.1.0`): something is added (a package, function, prop, setting with a safe default, target), or
+  something is deprecated. Deprecated parts keep working until the next MAJOR and are marked `Deprecated:` in Go
+  and in the changelog.
+- **PATCH** (`v1.0.1`): fixes that need no change in the app, or only an optional one.
+
+Changes to the shared configuration files (`tooling/.golangci.yml` outside the app block, `.editorconfig`,
+`.gitattributes`) make `check-kit` report drift until the app copies them again; the changelog names them.
+
+To upgrade: check out the new tag in the `webmcp-kit/` submodule, update the row in the manifest, copy the shared
+configuration files if the changelog names them, follow "What apps must change", then run `scripts/dev.* all`.
