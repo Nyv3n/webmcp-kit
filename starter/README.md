@@ -7,7 +7,8 @@ Built on [webmcp-kit](https://github.com/Nyv3n/webmcp-kit), pinned as the git su
 
 ## Requirements
 
-- Docker with Docker Compose v2 (running the app)
+- Docker with Docker Compose v2: enough to build and run the app (the setup prepares the image inputs in
+  containers of the pinned base images when Go, npm or pnpm are missing)
 - For development: Go 1.27.4, Node 26.14.0, pnpm 12.26.0, golangci-lint 2.15.0
 
 ## Run it

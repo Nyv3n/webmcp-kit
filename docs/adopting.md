@@ -456,6 +456,16 @@ linux/amd64. The build is offline: every base image is pinned by digest, and Go 
 pnpm executable (checked against the integrity in `pnpm-lock.yaml`) and the pnpm store come in as build contexts.
 `-Devidp` also builds the development provider image for local-oidc mode.
 
+The three inputs need no tools on the machine besides Docker (`tooling/inputs.ps1` / `inputs.sh`). Each comes from
+the host tool when it is there in the right version (npm for the pnpm executable; Go of the template's golang image,
+1.27.4, for the vendor directory; pnpm of `package.json`'s `packageManager` for the store), otherwise from a
+throwaway container of the template's own pinned base image, with network for that step only: `npm pack` in the node
+image, `go mod download` (against `go.sum`, module cache in the volume `<slug>-gomod`) and `vendor.sh` in the golang
+image, `pnpm fetch --frozen-lockfile` in the node image into `.cache/docker/pnpm-store`. The output names the path per
+input ("host pnpm 12.26.0", "container node:26.14.0-alpine3.25"). On Linux the containers run as the invoking user.
+`docker -ContainerInputs` (setup: `--container-inputs`; or `KIT_CONTAINER_INPUTS=yes`) always uses the containers.
+The integrity check of the pnpm executable and the offline image build are the same on both paths.
+
 The image builds the kit's `devidp` from the vendored modules (`-mod=vendor`), so the app's `go.mod` must name the
 kit commands in its tool block, as the starter's does; otherwise `go mod vendor` leaves them out and the build fails.
 `check-kit` warns when a line is missing.
@@ -471,8 +481,9 @@ Go modules come in through `tooling/vendor.ps1` / `vendor.sh`: `go mod vendor`, 
 that provides a cgo package to `MainPackage` (linux/amd64, tag `embedweb`) and keeps C, C++, assembly or header files
 in directories without Go files (which `go mod vendor` drops, e.g. a tree-sitter grammar's `src/parser.c` and
 `src/tree_sitter/api.h`) is copied whole from the module cache into the vendor directory, after `go mod verify` has
-checked the module cache against `go.sum`. The detection is automatic; nothing is fetched, so the modules must be in
-the host's module cache (`go mod download`, checked against `go.sum`). The Docker build itself stays offline with
+checked the module cache against `go.sum`. The detection is automatic. On the host path nothing is fetched, so the
+modules must be in the host's module cache (`go mod download`, checked against `go.sum`); the container path
+downloads them into its own cache first. The Docker build itself stays offline with
 `-mod=vendor`. A module cache that does not match `go.sum` stops the build with the fix (`go clean -modcache`, then
 `go mod download`).
 

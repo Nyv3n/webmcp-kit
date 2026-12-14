@@ -43,7 +43,7 @@ describe() {
     web-test) echo 'vitest run' ;;
     serve) echo 'build, then run the binary with .env against devidp (own terminal tab)' ;;
     devidp) echo 'run the development identity provider (own terminal tab)' ;;
-    docker) echo 'check-kit, then build the image from pinned bases (-Devidp: also the devidp image)' ;;
+    docker) echo 'check-kit, then build the image from pinned bases (-Devidp: also the devidp image; -ContainerInputs: prepare the inputs in containers)' ;;
     docker-up) echo 'docker compose up -d with the generated compose file (own terminal tab for logs)' ;;
     demo) echo 'app-defined demo data (target_demo); default: no demo' ;;
     designcheck) echo 'the design check with design.config.json' ;;
@@ -147,34 +147,9 @@ build() {
 
 check_kit() { sh "$KIT_DIR/tooling/check-kit.sh" "$ROOT"; }
 
-integrity() { # integrity <package@version>: the sha512 integrity recorded in pnpm-lock.yaml
-  awk -v key="  '$1':" '$0 == key { getline; if (match($0, /sha512-[A-Za-z0-9+\/=]+/)) print substr($0, RSTART, RLENGTH); exit }' "$ROOT/pnpm-lock.yaml"
-}
-
-docker_inputs() {
-  cache="$ROOT/.cache/docker"
-  mkdir -p "$cache/pnpm"
-  PNPM_VERSION=$(sed -n 's/^ *"packageManager": *"pnpm@\([0-9.]*\)".*/\1/p' "$ROOT/package.json")
-  [ -n "$PNPM_VERSION" ] || fail 'package.json needs "packageManager": "pnpm@<version>"'
-  pkg="@pnpm/exe.linux-x64-musl@$PNPM_VERSION"
-  want=$(integrity "$pkg")
-  [ -n "$want" ] || fail "pnpm-lock.yaml records no integrity for $pkg; run pnpm install on the host first"
-  tgz="$cache/pnpm/pnpm-exe.linux-x64-musl-$PNPM_VERSION.tgz"
-  if [ ! -f "$tgz" ]; then
-    echo "tasks: fetching $pkg from registry.npmjs.org (checked against pnpm-lock.yaml)"
-    run npm pack "$pkg" --pack-destination "$cache/pnpm" --registry https://registry.npmjs.org/
-  fi
-  got="sha512-$(openssl dgst -sha512 -binary "$tgz" | base64 | tr -d '\n')"
-  if [ "$got" != "$want" ]; then
-    rm -f "$tgz"
-    fail "$tgz does not match the integrity in pnpm-lock.yaml ($got, want $want); the file was removed"
-  fi
-  # go mod vendor, plus cgo modules whose C sources sit outside Go package directories, copied whole from the
-  # verified module cache (tooling/vendor.sh).
-  run sh "$KIT_DIR/tooling/vendor.sh" "$cache/vendor" embedweb,webmcpkit_production "$KIT_MAIN_PACKAGE"
-  STORE=$(pnpm store path)
-  [ -d "$STORE" ] || fail "pnpm store $STORE not found; run pnpm install --frozen-lockfile first"
-}
+# docker_inputs: the three inputs of the offline image build, from host tools or pinned containers.
+# shellcheck disable=SC1091
+. "$KIT_DIR/tooling/inputs.sh"
 
 docker_build() {
   check_kit || exit $?
@@ -189,7 +164,11 @@ docker_build() {
 }
 
 WITH_DEVIDP=no
-for a in "$@"; do [ "$a" = -Devidp ] && WITH_DEVIDP=yes; done
+case ${KIT_CONTAINER_INPUTS:-} in yes | 1 | true) CONTAINER_INPUTS=yes ;; *) CONTAINER_INPUTS=no ;; esac
+for a in "$@"; do
+  [ "$a" = -Devidp ] && WITH_DEVIDP=yes
+  [ "$a" = -ContainerInputs ] && CONTAINER_INPUTS=yes
+done
 
 case $TARGET in
   all)

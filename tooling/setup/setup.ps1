@@ -18,6 +18,8 @@ check, start. Each finished step is recorded in .setup-state.json (git-ignored) 
                       <PREFIX>ADMIN_EMAILS, <PREFIX>TRUSTED_PROXIES, CADDY_TLS_MODE, CADDY_CERT_FILE,
                       CADDY_KEY_FILE, PUBLISH_ADDR)
   --root <dir>        the app root (default: the current folder)
+  --container-inputs  build the image inputs in containers of the pinned base images even when Go, npm and
+                      pnpm are on this machine (without them, or in other versions, containers are used anyway)
 #>
 # Continue: native tools report through exit codes; with Stop, PowerShell 5.1 turns their stderr into errors.
 $ErrorActionPreference = 'Continue'
@@ -33,6 +35,7 @@ for ($i = 0; $i -lt $args.Count; $i++) {
     '--reset' { $Opt.Reset = $true }
     '--yes' { $Opt.Yes = $true }
     '--root' { $Opt.Root = $args[++$i] }
+    '--container-inputs' { $env:KIT_CONTAINER_INPUTS = 'yes' }
     default { Write-Host "setup: unknown option '$($args[$i])' (see the help at the top of setup.ps1)"; exit 2 }
   }
 }

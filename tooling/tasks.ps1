@@ -35,7 +35,7 @@ $KitTargets = [ordered]@{
   'web-test'    = 'vitest run'
   'serve'       = 'build, then run the binary with .env against devidp (own terminal tab)'
   'devidp'      = 'run the development identity provider (own terminal tab)'
-  'docker'      = 'check-kit, then build the image from pinned bases (-Devidp: also the devidp image)'
+  'docker'      = 'check-kit, then build the image from pinned bases (-Devidp: also the devidp image; -ContainerInputs: prepare the inputs in containers)'
   'docker-up'   = 'docker compose up -d with the generated compose file (own terminal tab for logs)'
   'demo'        = 'app-defined demo data (ExtraTargets.demo); default: no demo'
   'designcheck' = 'the design check with design.config.json'
@@ -163,45 +163,9 @@ function Read-DotEnv {
   }
 }
 
-function Get-Integrity([string]$Package) {
-  $lock = Get-Content (Join-Path $Root 'pnpm-lock.yaml')
-  for ($i = 0; $i -lt $lock.Count - 1; $i++) {
-    if ($lock[$i].Trim() -eq "'$Package':" -and $lock[$i + 1] -match 'integrity: (sha512-[A-Za-z0-9+/=]+)') { return $Matches[1] }
-  }
-  return $null
-}
-
-# Prepare-DockerInputs builds the three offline inputs of the Dockerfile templates under .cache/docker.
-function Prepare-DockerInputs {
-  $cache = Join-Path $Root '.cache/docker'
-  $pnpmDir = Join-Path $cache 'pnpm'
-  New-Item -ItemType Directory -Force $pnpmDir | Out-Null
-  $pm = (Get-Content (Join-Path $Root 'package.json') -Raw | ConvertFrom-Json).packageManager
-  if ($pm -notmatch '^pnpm@(\d+\.\d+\.\d+)$') { Fail "package.json needs \"packageManager\": \"pnpm@<version>\" (found '$pm')" }
-  $ver = $Matches[1]
-  $pkg = "@pnpm/exe.linux-x64-musl@$ver"
-  $want = Get-Integrity $pkg
-  if (-not $want) { Fail "pnpm-lock.yaml records no integrity for $pkg; run pnpm install on the host first" }
-  $tgz = Join-Path $pnpmDir "pnpm-exe.linux-x64-musl-$ver.tgz"
-  if (-not (Test-Path $tgz)) {
-    Write-Host "tasks: fetching $pkg from registry.npmjs.org (checked against pnpm-lock.yaml)"
-    Run npm pack $pkg --pack-destination $pnpmDir --registry https://registry.npmjs.org/
-  }
-  $sha = New-Object System.Security.Cryptography.SHA512Managed
-  $got = 'sha512-' + [Convert]::ToBase64String($sha.ComputeHash([IO.File]::ReadAllBytes($tgz)))
-  if ($got -ne $want) {
-    Remove-Item $tgz
-    Fail "$tgz does not match the integrity in pnpm-lock.yaml ($got, want $want); the file was removed"
-  }
-  $vendor = Join-Path $cache 'vendor'
-  # go mod vendor, plus cgo modules whose C sources sit outside Go package directories, copied whole from the
-  # verified module cache (tooling/vendor.ps1).
-  & (Join-Path $KitDir 'tooling/vendor.ps1') -Root $Root -Out $vendor -Packages $Cfg.MainPackage -Tags 'embedweb,webmcpkit_production'
-  if ($LASTEXITCODE -ne 0) { Fail "vendoring the Go modules into $vendor failed (exit $LASTEXITCODE)" $LASTEXITCODE }
-  $store = "$(pnpm store path)".Trim()
-  if (-not (Test-Path $store)) { Fail "pnpm store $store not found; run pnpm install --frozen-lockfile first" }
-  return @{ Vendor = $vendor; PnpmExe = $pnpmDir; Store = $store; PnpmVersion = $ver }
-}
+# Prepare-DockerInputs: the three inputs of the offline image build, from host tools or pinned containers.
+$ContainerInputs = ($Rest -contains '-ContainerInputs') -or (@('yes', '1', 'true') -contains "$env:KIT_CONTAINER_INPUTS")
+. (Join-Path $KitDir 'tooling/inputs.ps1')
 
 function Invoke-Docker {
   & (Join-Path $KitDir 'tooling/check-kit.ps1') -Root $Root
