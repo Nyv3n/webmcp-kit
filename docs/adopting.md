@@ -102,6 +102,12 @@ import { loadSession, session } from '@webmcp-kit/ui/lib/session.svelte';
 - `Skeleton` kinds: `rows` (table), `cards` (card grid), `text` (lines) and `block` (one tall area such as a
   chart, an editor or a preview).
 - Badge tones other than the kit's render the class `badge-<tone>`; the app defines it in a colour file (1.5).
+- `AuditTable` reads the admin log at `/audit` by default. For another audit view (e.g. one project's history) pass
+  `path`: ``<AuditTable client={api} path={`/projects/${slug}/audit`} filters={false} />``. The endpoint answers
+  `GET <path>?limit=<n>[&action=&outcome=&actor=][&cursor=]` with `{ "items": [...], "next_cursor": string | null }`,
+  each item shaped like the kit's audit entries (`id`, `at`, `actor`, `action`, `target`, `outcome` `ok`/`denied`/
+  `failed`, `detail` object; `audit.Handler` answers exactly this). `filters={false}` hides the action, outcome
+  and actor form for an endpoint that does not filter. The table starts again from the first page when `path` changes.
 
 ### 1.5 Design check
 

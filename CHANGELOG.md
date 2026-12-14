@@ -20,6 +20,10 @@ Each version names what apps must change when they move to it.
 - Build tag `webmcpkit_production`: the task runner's `build` target, the image build (both Dockerfile templates)
   and the vendoring for the image set `-tags embedweb,webmcpkit_production`. `testkit/devidptest` is excluded under
   that tag, so a production binary that imports it does not compile.
+- `AuditTable` props `path` (default `/audit`) and `filters` (default `true`): the table reads any audit endpoint
+  with the kit's query (`limit`, `action`, `outcome`, `actor`, `cursor`) and page shape (`items`, `next_cursor`),
+  e.g. one project's history, and can hide the filter form for an endpoint without filters. It reloads from the first
+  page when `path` changes and ignores a late answer for the previous path.
 
 ### Changed
 
