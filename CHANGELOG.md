@@ -12,13 +12,17 @@ The stable release: the public API (Go packages outside `internal/`, components 
 settings, templates, the auth contract, tooling and container templates) is frozen and follows Semantic Versioning
 from here on ([docs/adopting.md](docs/adopting.md), part 4). This release removes what 0.3.1 deprecated and closes the
 gaps the apps reported while migrating: the development provider in an app's own tests and demos, and the audit table
-for audit views other than the admin log. How to take it into use: [docs/adopting.md](docs/adopting.md), sections 1.4,
-2.8 and 4.
+for audit views other than the admin log; and the fixes from the owner's hand test of both apps (sign-out, dialogs,
+file inputs, page widths, back links, searches, menus in tables, button states, setup ports, the tab icon). How to
+take it into use: [docs/adopting.md](docs/adopting.md), sections 1.3, 1.4, 2.8, 3.2 and 4.
 
 ### Removed
 
 - **Breaking**: `mcpx.Options.ResourcePath`, deprecated in 0.3.1. `mcpx.Handler` never read it: the mount point is
   the app's route and the resource comes from `oauthas.Options` (`Resources` or `ResourceFor`).
+- **Breaking**: `AppShell` prop `onsignout`. The shell signs out itself through `signOut()` and calls the new
+  `onsignedout` after the server confirmed; an app's own handler could post to the wrong path and drop the session
+  in the page while the server kept it.
 
 ### Added
 
@@ -33,8 +37,43 @@ for audit views other than the admin log. How to take it into use: [docs/adoptin
   with the kit's query (`limit`, `action`, `outcome`, `actor`, `cursor`) and page shape (`items`, `next_cursor`),
   e.g. one project's history, and can hide the filter form for an endpoint without filters. It reloads from the first
   page when `path` changes and ignores a late answer for the previous path.
+- `signOut()` (`@webmcp-kit/ui`, `lib/session.svelte`): `POST /auth/logout` with the CSRF token; resolves only on a
+  2xx answer and then clears the session; throws `ApiError` otherwise and the person stays signed in (a 401 also
+  clears the session). `AppShell` uses it and shows a failure in the still open account menu; prop `onsignedout`.
+- `AppShell` prop `width` (`'wide'`, the default, or `'readable'`) and token `--content-wide` (100rem).
+- `PageHead` prop `back` (`{ href, label }`): a link to the parent page above the h1, read as "Back to <label>";
+  class `page-back`.
+- `Combobox` (ARIA 1.2 combobox with a listbox): sync `options` or async `search(query, cursor, { limit, signal })`
+  answering `{ items, next_cursor }`; `pageSize` (default 10) with "Show more"; `debounce` (default 250 ms); empty
+  (`emptyText`) and error states; arrows, Enter, Escape, Home/End; works inside dialogs and `Field` (`id`,
+  `describedby`, `invalid`) or with `label`; `onselect(option | null)`, `onsubmit(text)`, bindable `query` and
+  `value`; types `ComboboxOption`, `ComboboxPage`, `ComboboxSearch`; classes `combobox`, `combobox-pop`,
+  `combobox-option`, `combobox-more`, `combobox-msg`.
+- `webassets.Favicon(logo)`, `webassets.FaviconHandler(logo)`, `FaviconPath` (`/favicon.svg`) and `FaviconICOPath`
+  (`/favicon.ico`): the logo as an SVG tab icon stroked in the accent colour (light and dark), cached, with a CSP that
+  allows only its own style block by hash. Both paths are on `httpx.KitPublic()`. `webassets.Icon.Markup()` renders
+  an icon's shapes with the icon format's allow-list.
+- Conformance: group `public` requires `GET /favicon.svg` and `GET /favicon.ico` to answer `200 image/svg+xml`
+  without sign-in; group `sessions` checks that the old session cookie gets 401 on `GET /api/v1/me` after
+  `POST /auth/logout`.
+- Setup, `settings` step (ps1 and sh): refuses an app port (`Port` / `KIT_PORT`, in `local-oidc` and `localhost`
+  mode) or development provider port (`DevidpPort` / `KIT_DEVIDP_PORT`, in `local-oidc` mode) that is already in use
+  on 127.0.0.1, naming the port and the setting to change.
+- `Menu` items marked `data-menu-keep` leave the menu open when chosen; class `menu-status` for a result shown in it.
 
 ### Changed
+
+- `AppShell` content is wide by default (`--content-wide`, about 1600px) instead of capped at `--content-max`
+  (72rem); `width="readable"` keeps the old width for forms and prose. The header follows the width.
+- `AllowListAdmin` filters with a `Combobox` instead of a field and a Search button: the table follows the text after
+  a pause in typing (one request for list and table), the list suggests people, and choosing one shows only them.
+- `Menu` popups and `Combobox` lists are placed with `position: fixed` next to their control (corrected for a
+  transformed or filtered ancestor), so a scrolling table or dialog body no longer clips them.
+- Buttons hover in the accent tint (`--accent-subtle`, `--accent-border`) instead of `--sunken`; `btn-danger` has its
+  own hover; every button has a pressed state. An icon-only `CopyButton` shows "Copied" or "Copy failed" as a word
+  for two seconds.
+- `templates` renders logos through `webassets.Icon.Markup` (same allow-list and escaping) and its pages link
+  `/favicon.svg` when the brand has a logo.
 
 - `testkit/devidptest` accepts only loopback addresses: `Start` and `New` refuse an issuer that is not a plain-http
   loopback URL and redirect URIs that are not loopback. `Start` now builds on `New`; its behaviour is unchanged.
@@ -50,8 +89,34 @@ for audit views other than the admin log. How to take it into use: [docs/adoptin
 - Setup in `local-oidc` mode built no development provider image on Windows PowerShell: the images step passed
   `-Devidp` to the task runner as single characters, so the start step tried to pull `<slug>-devidp:local`.
 - The PowerShell task runner split a single command argument into characters, which broke `serve`.
+- Dialogs opened in the upper part of the page: every dialog is now centred in the viewport (fixed, `margin: auto`,
+  also when a reset changed the browser's margin) and scrolls its body when taller than the viewport.
+- The native file input's button ("Choose file", localised) sat off-centre in its field: `input[type=file].input` is
+  as tall as the other controls, with its button centred and styled like a kit button.
+- Buttons on a hovered table row showed no hover (both used `--sunken`).
+- `GET /favicon.ico` answered 401 to a signed-out browser; the tab icon is public now.
 
 ### What apps must change
+
+- **Required**: drop `onsignout` from `AppShell` and any own sign-out request (e.g. a client with `base: ''` posting
+  `/auth/logout`, or one that posted `/api/v1/auth/logout`). The shell signs out through `signOut()`; pass
+  `onsignedout={() => (location.hash = '#/')}` for what follows. An own sign-out button elsewhere calls
+  `await signOut()` and shows the error it throws.
+- **Required**: serve and link the tab icon (docs/adopting.md 1.3): `favicon, err := webassets.FaviconHandler(brand.Logo)`,
+  `httpx.Handle(mux, "GET "+webassets.FaviconPath, favicon)` and the same for `webassets.FaviconICOPath`;
+  `<link rel="icon" type="image/svg+xml" href="/favicon.svg" />` in `index.html`; `/favicon.svg` in the dev server's
+  proxy list. Delete an own favicon generator. The conformance group `public` fails until this is done.
+- Set the page width per route: `<AppShell width={readable.has(route.name) ? 'readable' : 'wide'}>`; lists, tables,
+  detail and explore pages stay wide (the default), forms and prose ask for `'readable'`.
+- Detail pages pass `back={{ href, label }}` to `PageHead` instead of drawing their own back links.
+- Replace search fields with a Search button by `Combobox` (`options` or `search`; inside `Field` with
+  `id={f.id} describedby={f.describedby}`); a filter that applies while typing does so in `search`.
+- Keep the account menu to one link, `<a class="menu-item" href="#/account" onclick={close}>Account</a>`; the account
+  page shows its sections as `Tabs`.
+- Open row edit forms in a `Dialog`, never inside the table row.
+- Give each app on one machine its own `Port` and `DevidpPort` (`tasks.config.*`, `setup.config.*`; the starter has
+  8080 and 8495).
+- Remove app CSS that re-centred dialogs, styled file inputs, positioned menus or added button hovers.
 
 - **Required**: stop setting `mcpx.Options.ResourcePath`; delete the field from the `mcpx.Options` literal (the
   build fails while it is set). Nothing replaces it: the route the app mounts the handler on and

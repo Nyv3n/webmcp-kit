@@ -27,6 +27,16 @@ only when it holds for both.
       admin token come from the kit packages, wired in the documented order.
 - [ ] Settings use the kit's names under the app's prefix; `check-config` reports problems the same way.
 - [ ] The setup script is the kit's, with `local-oidc` and `team` modes and the four TLS modes.
+- [ ] Both apps run on one machine at the same time in `local-oidc` mode: each has its own app port (`Port` /
+      `KIT_PORT`) and its own development provider port (`DevidpPort` / `KIT_DEVIDP_PORT`; the starter uses 8080
+      and 8495, so the second app picks others, e.g. 8081 and 8496). The setup refuses a port that is in use.
+- [ ] Sign-out uses the kit's `AppShell` (which calls `signOut()`); after it, the old session cookie gets 401 on
+      `GET /api/v1/me` (conformance group `sessions`).
+- [ ] Pages use the kit's widths (`AppShell` `width`: wide for lists, tables and detail views, readable for forms
+      and prose), detail pages have a `PageHead` `back` link, and searches use `Combobox`.
+- [ ] The account menu has one "Account" entry; the account page shows its sections as `Tabs`.
+- [ ] The browser tab shows the logo in the accent colour on every page, the sign-in page included
+      (`webassets.FaviconHandler` at `GET /favicon.svg` and `GET /favicon.ico`, linked from `index.html`).
 
 ## Allowed differences
 

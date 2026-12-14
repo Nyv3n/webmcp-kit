@@ -132,6 +132,35 @@ import { loadSession, session } from '@webmcp-kit/ui/lib/session.svelte';
   each item shaped like the kit's audit entries (`id`, `at`, `actor`, `action`, `target`, `outcome` `ok`/`denied`/
   `failed`, `detail` object; `audit.Handler` answers exactly this). `filters={false}` hides the action, outcome
   and actor form for an endpoint that does not filter. The table starts again from the first page when `path` changes.
+- **Sign-out** belongs to the kit: the account menu's "Sign out" calls `signOut()` (from `@webmcp-kit/ui`), which
+  posts to the kit's real route `POST /auth/logout` (outside `/api/v1`, so never through the app's API client) with
+  the CSRF token. It resolves only when the server confirmed (2xx) and then clears the session; otherwise it throws
+  an `ApiError` and the person stays signed in, and `AppShell` shows the error inside the still open menu. Pass
+  `onsignedout` for what follows (e.g. `onsignedout={() => (location.hash = '#/')}`); there is no `onsignout`. An app
+  with its own sign-out button calls `await signOut()` and shows the error it throws.
+- **Page width**: `AppShell` `width` is `'wide'` (default, up to `--content-wide`, 100rem: lists, tables, detail and
+  explore pages) or `'readable'` (`--content-max`, 72rem: forms and prose). Set it per route, e.g.
+  `width={route.name === 'settings' ? 'readable' : 'wide'}`. Dialogs keep their own widths.
+- **Back link**: detail pages pass `back` to `PageHead`, e.g. `<PageHead title={item.name} back={{ href: '#/items',
+  label: 'Items' }} />`; it renders "‹ Items" above the h1, read as "Back to Items".
+- **Searches** use `Combobox` instead of a text field and a Search button: a sync list
+  (`options={[{ value, label, detail? }]}`) or an async `search(query, cursor, { limit, signal })` answering
+  `{ items, next_cursor }` (`ComboboxSearch`, `ComboboxPage`). It shows `pageSize` matches (default 10) with "Show
+  more", waits `debounce` ms (default 250) before searching, drops late answers, shows empty (`emptyText`) and error
+  states, and works with the keyboard (arrows, Enter, Escape, Home/End once a match is highlighted) and inside
+  dialogs. Inside `Field` pass `id={f.id} describedby={f.describedby}`; otherwise `label`. `onselect(option | null)`
+  reports a choice (null when cleared), `onsubmit(text)` Enter without a highlighted match. A filter that should
+  apply while typing does its filtering in `search` (as `AllowListAdmin` does: its first page also becomes the table).
+- **Account menu**: one "Account" entry per app, linking to the app's account page, which shows its sections (profile,
+  agents, tokens, ...) as `Tabs`:
+  `{#snippet accountMenu(close)}<a class="menu-item" href="#/account" onclick={close}>Account</a>{/snippet}`.
+  The kit adds the theme choice and Sign out itself. An item marked `data-menu-keep` leaves a `Menu` open when chosen.
+- **Dialogs** are centred in the viewport and scroll their body when taller than it. Edit forms of a table row open
+  in a `Dialog`, never inside the row. `Menu` popups and `Combobox` lists are placed with `position: fixed`, so a
+  scrolling table or dialog body does not clip them.
+- **Buttons**: every variant has a hover (accent tint, visible on a hovered table row) and a pressed state; download
+  links are `Button` with `href` and `download` and get the same. `CopyButton` swaps icon and label to "Copied" or
+  "Copy failed" for two seconds (as a word also when `iconOnly`) and announces it. File inputs take the class `input`.
 
 ### 1.5 Design check
 
