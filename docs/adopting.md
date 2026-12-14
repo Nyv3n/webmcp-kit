@@ -276,6 +276,21 @@ func TestConformance(t *testing.T) {
 }
 ```
 
+The `oauth` and `credentials` groups find the resource their agents use in the bare
+`/.well-known/oauth-protected-resource` document, which the kit serves only for an app with exactly one fixed
+resource. An app whose resources are created at run time (2.6a) lets its seeder also implement
+`conformance.ResourceSeeder`: `Resource(email)` creates a resource the person (already allow-listed and signed in)
+may use and returns its path. The suite then uses that resource and, in the `public` group, checks its own metadata
+document (`/.well-known/oauth-protected-resource/p/{slug}/mcp`) instead of the bare one. The device group needs no
+resource.
+
+```go
+func (s *seeder) Resource(email string) (string, error) {
+	slug, err := s.app.CreateProject(email, "conformance-"+strconv.Itoa(s.next())) // the person may use it
+	return "/p/" + slug + "/mcp", err
+}
+```
+
 Groups can be skipped by name (`Target.Skip`) while an app migrates; skips are listed in the test output. For a
 manual check, run `go run ./webmcp-kit/cmd/devidp -prefix MYAPP -client myapp:dev-secret:http://127.0.0.1:8080/auth/callback`
 in one terminal tab and the app with the printed settings in another, then sign in as alice (admin), as mallory
@@ -314,7 +329,7 @@ terminal.
 
 | File | Keys |
 |---|---|
-| `tasks.config.psd1` / `tasks.config.sh` | `Name`, `Slug`, `EnvPrefix` (with the trailing `_`), `Binary`, `MainPackage`, `WebDir`, `Port`, `ComposeFile`, `Dockerfile` (`Dockerfile.tmpl` or `Dockerfile.cgo.tmpl`), `MemLimit`, `GoMemLimit`, `ExtraCopy`, `ExtraRuntimeCopy`, `ExtraTargets` (sh: the same names as `KIT_*` variables) |
+| `tasks.config.psd1` / `tasks.config.sh` | `Name`, `Slug`, `EnvPrefix` (with the trailing `_`), `Binary`, `MainPackage`, `WebDir`, `Port`, `ComposeFile`, `Dockerfile` (`Dockerfile.tmpl` or `Dockerfile.cgo.tmpl`), `MemLimit`, `GoMemLimit`, `ExtraCopy`, `ExtraRuntimeCopy`, `Manifest` (default `MANIFEST.md`), `ExtraTargets` (sh: the same names as `KIT_*` variables) |
 | `setup.config.psd1` / `setup.config.sh` | `ProxySubnet` (compose network of Caddy and the app), `DevidpPort`, `MaxBody` (Caddy's request body limit), `Settings` (extra questions of the team mode: `NAME|Question|Default`) |
 
 `ExtraTargets` adds app targets; it cannot replace a kit target (only `demo` may be supplied by the app).
@@ -324,8 +339,10 @@ terminal.
 Copy `tooling/.golangci.yml`, `tooling/.editorconfig` and `tooling/.gitattributes` to the app root. The app adds
 its own depguard rules only between `# app:begin` and `# app:end` in `.golangci.yml`. The gate check
 (`scripts/dev.* check-kit`, also the first step of `all`, `docker` and the setup) fails when the copies drift,
-when the kit submodule is missing, uninitialised, dirty or not on a tag, or when `MANIFEST.md` does not name the
-submodule's tag and commit in the row `| webmcp-kit | <tag> | <commit> | ... |`.
+when the kit submodule is missing, uninitialised, dirty or not on a tag, or when the manifest does not name the
+submodule's tag and commit in the row `| webmcp-kit | <tag> | <commit> | ... |`. The manifest is `MANIFEST.md` at the
+app root unless `tasks.config.psd1` sets `Manifest` and `tasks.config.sh` sets `KIT_MANIFEST` to another path relative
+to the app root (e.g. `requirements/MANIFEST.md`).
 
 Web formatting uses the kit's pinned Prettier with `tooling/.prettierrc.json`: add `prettier` and
 `prettier-plugin-svelte` at the kit's exact versions to the app's web package (`fmt` refuses other versions).

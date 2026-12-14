@@ -26,13 +26,14 @@ func groupCredentials(t *testing.T, h *harness) {
 			seen[p] = true
 		}
 	})
-	if err := h.tg.Seed.AllowList("ivan@example.test", false); err != nil {
+	const ivan = "ivan@example.test"
+	if err := h.tg.Seed.AllowList(ivan, false); err != nil {
 		t.Fatal(err)
 	}
 	browser := h.client()
-	r := h.signIn(t, browser, "ivan@example.test", "/")
+	r := h.signIn(t, browser, ivan, "/")
 	sessionValue := cookieNamed(r, "_session").Value
-	ag := h.agent(t, browser)
+	ag := h.agent(t, browser, ivan)
 	t.Run("format", func(t *testing.T) {
 		for _, v := range []string{sessionValue, ag.access, ag.refresh} {
 			if len(v) != 47 {

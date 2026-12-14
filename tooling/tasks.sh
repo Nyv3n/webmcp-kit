@@ -47,7 +47,7 @@ describe() {
     docker-up) echo 'docker compose up -d with the generated compose file (own terminal tab for logs)' ;;
     demo) echo 'app-defined demo data (target_demo); default: no demo' ;;
     designcheck) echo 'the design check with design.config.json' ;;
-    check-kit) echo 'gate check: kit submodule clean, on the tag MANIFEST.md names, shared config unchanged' ;;
+    check-kit) echo 'gate check: kit submodule clean, on the tag the manifest names, shared config unchanged' ;;
     *) echo 'app target' ;;
   esac
 }

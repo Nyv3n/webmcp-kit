@@ -18,6 +18,8 @@
   # Extra Dockerfile lines: build-stage COPY lines, and (cgo only) runtime COPY lines for native libraries.
   ExtraCopy        = ''
   ExtraRuntimeCopy = ''
+  # The manifest whose row "| webmcp-kit | <tag> | <commit> | ... |" the gate check reads, relative to the app root.
+  Manifest         = 'MANIFEST.md'
   # App targets: name = 'path/to/script.ps1' (relative to the app root); kit target names are refused.
   ExtraTargets     = @{}
 }

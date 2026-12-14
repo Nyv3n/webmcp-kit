@@ -12,10 +12,14 @@ import (
 
 const agentRedirect = "http://127.0.0.1:3999/callback"
 
-// discovery reads the resource path and a scope from the metadata documents.
-func (h *harness) discovery(t *testing.T) (resourcePath, scope string) {
+// discovery reads the resource path and a scope from the metadata documents: the bare resource
+// metadata document, or with a ResourceSeeder the metadata of the resource seeded for email.
+func (h *harness) discovery(t *testing.T, email string) (resourcePath, scope string) {
 	t.Helper()
 	c := h.client()
+	if path, ok := h.seededResource(t, email); ok {
+		return path, h.resourceScope(t, c, path)
+	}
 	rm := h.call(t, c, "GET", "/.well-known/oauth-protected-resource", nil, false)
 	res := rm.str("resource")
 	if rm.status != 200 || !strings.HasPrefix(res, h.base+"/") {
@@ -29,6 +33,25 @@ func (h *harness) discovery(t *testing.T) (resourcePath, scope string) {
 	return strings.TrimPrefix(res, h.base), scope
 }
 
+// resourceScope checks the metadata of the resource at path (RFC 9728: the path appended to
+// /.well-known/oauth-protected-resource) and returns its first scope.
+func (h *harness) resourceScope(t *testing.T, c *http.Client, path string) string {
+	t.Helper()
+	rm := h.call(t, c, "GET", "/.well-known/oauth-protected-resource"+path, nil, false)
+	if rm.status != 200 || rm.str("resource") != h.base+path {
+		t.Fatalf("resource metadata of %s: %d %s", path, rm.status, rm.body)
+	}
+	if as, _ := rm.json["authorization_servers"].([]any); len(as) == 0 || as[0] != h.base {
+		t.Fatalf("resource metadata of %s: authorization_servers %v, want [%s]", path, rm.json["authorization_servers"], h.base)
+	}
+	scopes, _ := rm.json["scopes_supported"].([]any)
+	if len(scopes) == 0 {
+		t.Fatalf("resource metadata of %s names no scopes_supported", path)
+	}
+	scope, _ := scopes[0].(string)
+	return scope
+}
+
 func pkce() (verifier, challenge string) {
 	verifier = rand.Text() + rand.Text()
 	sum := sha256.Sum256([]byte(verifier))
@@ -37,10 +60,10 @@ func pkce() (verifier, challenge string) {
 
 type agentTokens struct{ client, access, refresh, resourcePath string }
 
-// agent registers a client and approves it as the signed-in person behind browser.
-func (h *harness) agent(t *testing.T, browser *http.Client) agentTokens {
+// agent registers a client and approves it as the signed-in person email behind browser.
+func (h *harness) agent(t *testing.T, browser *http.Client, email string) agentTokens {
 	t.Helper()
-	path, scope := h.discovery(t)
+	path, scope := h.discovery(t, email)
 	reg := h.call(t, h.client(), "POST", "/oauth/register", map[string]any{"client_name": "Conformance agent", "redirect_uris": []string{agentRedirect}}, false)
 	client := reg.str("client_id")
 	if reg.status != http.StatusCreated || client == "" {
@@ -84,11 +107,12 @@ func (h *harness) resource(t *testing.T, path, bearer string) answer {
 
 // groupOAuth: the full agent flow, refresh rotation and reuse, revocation.
 func groupOAuth(t *testing.T, h *harness) {
-	if err := h.tg.Seed.AllowList("grace@example.test", false); err != nil {
+	const grace = "grace@example.test"
+	if err := h.tg.Seed.AllowList(grace, false); err != nil {
 		t.Fatal(err)
 	}
 	browser := h.client()
-	h.signIn(t, browser, "grace@example.test", "/")
+	h.signIn(t, browser, grace, "/")
 	t.Run("metadata", func(t *testing.T) {
 		as := h.call(t, h.client(), "GET", "/.well-known/oauth-authorization-server", nil, false)
 		for k, v := range map[string]string{"issuer": h.base, "token_endpoint": h.base + "/oauth/token", "revocation_endpoint": h.base + "/oauth/revoke",
@@ -99,7 +123,7 @@ func groupOAuth(t *testing.T, h *harness) {
 		}
 	})
 	t.Run("agent_flow", func(t *testing.T) {
-		ag := h.agent(t, browser)
+		ag := h.agent(t, browser, grace)
 		a := h.resource(t, ag.resourcePath, "")
 		if a.status != http.StatusUnauthorized || !strings.Contains(a.header.Get("WWW-Authenticate"), "resource_metadata=") {
 			t.Fatalf("resource without token: %d %v", a.status, a.header)
@@ -113,13 +137,13 @@ func groupOAuth(t *testing.T, h *harness) {
 		}
 	})
 	t.Run("mcp_protocols", func(t *testing.T) {
-		ag := h.agent(t, browser)
+		ag := h.agent(t, browser, grace)
 		for _, version := range mcpProtocols {
 			t.Run(version, func(t *testing.T) { h.mcpSession(t, ag.resourcePath, ag.access, version) })
 		}
 	})
 	t.Run("refresh_reuse", func(t *testing.T) {
-		ag := h.agent(t, browser)
+		ag := h.agent(t, browser, grace)
 		r := h.form(t, h.client(), "/oauth/token", url.Values{"grant_type": {"refresh_token"}, "refresh_token": {ag.refresh}, "client_id": {ag.client}})
 		if r.status != 200 || r.str("refresh_token") == ag.refresh {
 			t.Fatalf("rotate: %d %s", r.status, r.body)
@@ -137,7 +161,7 @@ func groupOAuth(t *testing.T, h *harness) {
 		}
 	})
 	t.Run("revoke", func(t *testing.T) {
-		ag := h.agent(t, browser)
+		ag := h.agent(t, browser, grace)
 		if a := h.form(t, h.client(), "/oauth/revoke", url.Values{"token": {ag.access}}); a.status != 200 {
 			t.Fatalf("revoke: %d", a.status)
 		}
@@ -147,7 +171,7 @@ func groupOAuth(t *testing.T, h *harness) {
 		if a := h.resource(t, ag.resourcePath, ag.access); a.status != http.StatusUnauthorized {
 			t.Fatalf("revoked token works: %d", a.status)
 		}
-		ag = h.agent(t, browser)
+		ag = h.agent(t, browser, grace)
 		list := h.call(t, browser, "GET", "/api/v1/agents", nil, false)
 		items, _ := list.json["items"].([]any)
 		var id float64

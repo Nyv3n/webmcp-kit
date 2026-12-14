@@ -6,6 +6,44 @@ Each version names what apps must change when they move to it.
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-14
+
+Fixes reported by an app whose OAuth resources are all created at run time. Backward compatible: nothing is
+removed or renamed. How to take it into use: [docs/adopting.md](docs/adopting.md), sections 2.7 and 3.3.
+
+### Added
+
+- `conformance.ResourceSeeder`, an optional interface of `Target.Seed`: `Resource(email) (path, error)` creates a
+  protected resource the person may use and returns its path. When the seeder implements it, the `oauth` and
+  `credentials` groups run their agents against that resource, and the `public` group checks the resource's own
+  metadata document (RFC 9728, `/.well-known/oauth-protected-resource<path>`) instead of the bare one.
+- Task config key `Manifest` (`tasks.config.psd1`) / `KIT_MANIFEST` (`tasks.config.sh`): the manifest the gate
+  check reads, relative to the app root (default `MANIFEST.md`), e.g. `requirements/MANIFEST.md`. The starter's
+  configs name the default.
+
+### Fixed
+
+- The conformance suite can test an app without a fixed resource (only `oauthas.Options.ResourceFor`): it no
+  longer requires the bare `/.well-known/oauth-protected-resource` to answer 200 or reads the resource path from
+  it when the seeder implements `ResourceSeeder`. Apps with fixed resources run exactly as before.
+- `check-kit` (and the setup's `kit` step, which runs it) reads a manifest outside the app root and names that
+  manifest in its messages; a manifest path that is absolute or leaves the app root is refused.
+
+### Deprecated
+
+- `mcpx.Options.ResourcePath`: `mcpx.Handler` never read it (the mount point is the app's route, the resource comes
+  from `oauthas.Options`). Leave it unset; it is removed in 1.0.0.
+
+### What apps must change
+
+- Nothing is required.
+- Apps whose resources come only from `ResourceFor` enable the full suite: implement
+  `Resource(email string) (string, error)` on the conformance seeder (create a project the person may use and return
+  its `/p/{slug}/mcp`) and drop `oauth` and `credentials` from `Target.Skip`.
+- Apps whose manifest is not `MANIFEST.md` at the root set `Manifest = 'requirements/MANIFEST.md'` in
+  `tasks.config.psd1` and `KIT_MANIFEST='requirements/MANIFEST.md'` in `tasks.config.sh`.
+- Optional: delete `ResourcePath: ...` from `mcpx.Options` (linters report the deprecation).
+
 ## [0.3.0] - 2026-12-14
 
 How to take it into use: [docs/adopting.md](docs/adopting.md), sections 1.4 and 1.5 and part 3. Fixes for problems the

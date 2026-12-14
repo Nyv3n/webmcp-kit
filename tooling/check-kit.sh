@@ -1,6 +1,7 @@
 #!/bin/sh
 # Gate check: the app builds only on a clean webmcp-kit submodule exactly on the tag MANIFEST.md names.
 # Same rules and messages as check-kit.ps1. Run from the app root: sh webmcp-kit/tooling/check-kit.sh
+# The manifest is MANIFEST.md at the app root, or the relative path in KIT_MANIFEST of tasks.config.sh.
 set -u
 root=${1:-$(pwd)}
 kit="$root/webmcp-kit"
@@ -28,16 +29,30 @@ problems=''
 add() { problems="$problems$1
 "; }
 
+manifest=''
+if [ -f "$root/tasks.config.sh" ]; then
+  manifest=$(
+    set +u
+    unset KIT_MANIFEST
+    . "$root/tasks.config.sh" >/dev/null 2>&1
+    printf '%s' "${KIT_MANIFEST:-}"
+  )
+fi
+manifest=${manifest:-MANIFEST.md}
+case "/$manifest/" in
+  //* | */../* | /[A-Za-z]:*) stop "manifest path '$manifest' in tasks.config.sh (KIT_MANIFEST) must be relative to the app root and stay inside it, e.g. 'requirements/MANIFEST.md'" ;;
+esac
+
 row=''
-[ -f "$root/MANIFEST.md" ] && row=$(grep -E '^\|[[:space:]]*`?webmcp-kit`?[[:space:]]*\|' "$root/MANIFEST.md" | head -n 1)
+[ -f "$root/$manifest" ] && row=$(grep -E '^\|[[:space:]]*`?webmcp-kit`?[[:space:]]*\|' "$root/$manifest" | head -n 1)
 if [ -z "$row" ]; then
-  add "MANIFEST.md has no row for the kit; add:
+  add "$manifest has no row for the kit; add:
   | webmcp-kit | $tag | $commit | shared foundation |"
 else
   mtag=$(printf '%s\n' "$row" | awk -F'|' '{ gsub(/[ `\t]/, "", $3); print $3 }')
   mcommit=$(printf '%s\n' "$row" | awk -F'|' '{ gsub(/[ `\t]/, "", $4); print $4 }')
   if [ "$mtag" != "$tag" ] || [ "$mcommit" != "$commit" ]; then
-    add "MANIFEST.md lists webmcp-kit $mtag $mcommit, but the submodule is at $tag $commit; update the row or check out the listed tag"
+    add "$manifest lists webmcp-kit $mtag $mcommit, but the submodule is at $tag $commit; update the row or check out the listed tag"
   fi
 fi
 

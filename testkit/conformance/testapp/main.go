@@ -20,6 +20,8 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strings"
+	"sync"
 	"syscall"
 	"testing/fstest"
 	"time"
@@ -67,6 +69,31 @@ type app struct {
 	allow   *allowlist.Service
 	reg     *token.Registry
 	now     func() time.Time
+	// projects holds the slugs of the resources created at run time (variant projects only).
+	projects sync.Map
+}
+
+// variant selects the app's OAuth resources: the fixed resource /mcp (the zero value) or, with projects,
+// only resources created at run time at /p/{slug}/mcp through oauthas.Options.ResourceFor.
+type variant struct{ projects bool }
+
+// AddProject creates the resource /p/{slug}/mcp and returns its path.
+func (a *app) AddProject(slug string) string {
+	a.projects.Store(slug, struct{}{})
+	return "/p/" + slug + "/mcp"
+}
+
+// project resolves a resource path "/p/{slug}/mcp" of an existing project.
+func (a *app) project(path string) (oauthas.Resource, bool) {
+	rest, ok := strings.CutPrefix(path, "/p/")
+	slug, ok2 := strings.CutSuffix(rest, "/mcp")
+	if !ok || !ok2 || slug == "" || strings.Contains(slug, "/") {
+		return oauthas.Resource{}, false
+	}
+	if _, ok := a.projects.Load(slug); !ok {
+		return oauthas.Resource{}, false
+	}
+	return oauthas.Resource{Path: path, Name: "Project " + slug, Scopes: []string{"read", "write"}}, true
 }
 
 func main() {
@@ -102,8 +129,13 @@ func main() {
 	}
 }
 
-// build wires every kit package in the documented order.
+// build wires every kit package in the documented order, with the fixed resource /mcp.
 func build(ctx context.Context, k config.Kit, logw io.Writer) (*app, error) {
+	return buildVariant(ctx, k, logw, variant{})
+}
+
+// buildVariant wires every kit package in the documented order.
+func buildVariant(ctx context.Context, k config.Kit, logw io.Writer, v variant) (*app, error) {
 	reg, err := token.NewRegistry(map[token.Kind]string{token.KindSession: "tsa_", token.KindOAuthAccess: "tsb_",
 		token.KindOAuthRefresh: "tsc_", token.KindOAuthCode: "tsd_", token.KindDeviceCode: "tse_", scriptKind: "tsx_"})
 	if err != nil {
@@ -131,9 +163,15 @@ func build(ctx context.Context, k config.Kit, logw io.Writer) (*app, error) {
 	if err != nil {
 		return nil, err
 	}
+	resources := oauthas.Options{Resources: []oauthas.Resource{{Path: "/mcp", Name: "Test App MCP", Scopes: []string{"read", "write"}}}}
+	if v.projects {
+		resources = oauthas.Options{ResourceFor: a.project, Scopes: []string{"read", "write"}}
+	}
 	oauth, err := oauthas.New(a.st.OAuth, oauthas.Options{
 		Issuer:        base,
-		Resources:     []oauthas.Resource{{Path: "/mcp", Name: "Test App MCP", Scopes: []string{"read", "write"}}},
+		Resources:     resources.Resources,
+		ResourceFor:   resources.ResourceFor,
+		Scopes:        resources.Scopes,
 		StaticClients: []oauthas.StaticClient{{ID: "testapp-cli", Name: "Test script", Scopes: []string{"read"}}},
 		Tokens:        reg, Box: box, Audit: auditLog,
 		Device: &oauthas.DeviceOptions{
@@ -181,11 +219,19 @@ func build(ctx context.Context, k config.Kit, logw io.Writer) (*app, error) {
 		p, _ := httpx.PrincipalFrom(r.Context())
 		httpx.WriteJSON(w, http.StatusOK, map[string]string{"actor": p.Actor()})
 	})
-	httpx.Handle(mux, "/mcp", mcpx.Handler(newMCP, mcpx.Options{
-		ResourcePath:        "/mcp",
-		ResourceMetadataURL: base + "/.well-known/oauth-protected-resource/mcp",
-		Verify:              handlers.MCPVerify,
-	}))
+	if v.projects {
+		httpx.HandleFunc(mux, "/p/{slug}/mcp", func(w http.ResponseWriter, r *http.Request) {
+			mcpx.Handler(newMCP, mcpx.Options{
+				ResourceMetadataURL: base + "/.well-known/oauth-protected-resource" + r.URL.Path,
+				Verify:              handlers.MCPVerify,
+			}).ServeHTTP(w, r)
+		})
+	} else {
+		httpx.Handle(mux, "/mcp", mcpx.Handler(newMCP, mcpx.Options{
+			ResourceMetadataURL: base + "/.well-known/oauth-protected-resource/mcp",
+			Verify:              handlers.MCPVerify,
+		}))
+	}
 
 	a.handler = httpx.Chain(httpx.Options{
 		Log: log, PublicURL: k.PublicURL, Hosted: k.Hosted, TrustedProxies: k.TrustedProxies,

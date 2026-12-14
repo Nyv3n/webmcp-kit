@@ -151,7 +151,6 @@ func Build(ctx context.Context, k config.Kit, logw io.Writer) (*App, error) {
 	httpx.Handle(mux, "GET /assets/", assets)
 	httpx.HandleFunc(mux, "GET /api/v1/whoami", whoami)
 	httpx.Handle(mux, MCPPath, mcpx.Handler(newMCP, mcpx.Options{
-		ResourcePath:        MCPPath,
 		ResourceMetadataURL: base + "/.well-known/oauth-protected-resource" + MCPPath,
 		Verify:              handlers.MCPVerify,
 	}))
