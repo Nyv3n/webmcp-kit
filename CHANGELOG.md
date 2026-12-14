@@ -23,6 +23,8 @@ take it into use: [docs/adopting.md](docs/adopting.md), sections 1.3, 1.4, 2.8, 
 - **Breaking**: `AppShell` prop `onsignout`. The shell signs out itself through `signOut()` and calls the new
   `onsignedout` after the server confirmed; an app's own handler could post to the wrong path and drop the session
   in the page while the server kept it.
+- **Breaking**: `AppShell` prop `width` (`'readable'` pages) and the token `--content-max`. Every page now has the header's
+  width, so pages line up; paragraphs cap themselves at 72ch and `.field` at the new token `--field-max` (40rem).
 
 ### Added
 
@@ -112,6 +114,7 @@ take it into use: [docs/adopting.md](docs/adopting.md), sections 1.3, 1.4, 2.8, 
 
 ### What apps must change
 
+- **Required**: drop `width` from `AppShell` and any app CSS that uses `--content-max` or narrows a page.
 - **Required**: drop `onsignout` from `AppShell` and any own sign-out request (e.g. a client with `base: ''` posting
   `/auth/logout`, or one that posted `/api/v1/auth/logout`). The shell signs out through `signOut()`; pass
   `onsignedout={() => (location.hash = '#/')}` for what follows. An own sign-out button elsewhere calls

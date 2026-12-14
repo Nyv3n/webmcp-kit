@@ -50,6 +50,8 @@
 
   p {
     margin: 0;
+    /* Paragraphs keep a readable line length on wide pages. */
+    max-width: 72ch;
   }
 
   a {

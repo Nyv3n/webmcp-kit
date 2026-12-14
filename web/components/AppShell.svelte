@@ -6,7 +6,7 @@
   // navigation moves into a full-height panel behind a Menu button; from 640 to 1024px the items after
   // the third move into "More". The account menu ends with Sign out, which calls the kit's signOut():
   // when the server does not confirm, the menu stays open with the error and the person stays signed in.
-  // Content is wide (lists, tables, detail views) unless the page asks for the readable width (forms, prose).
+  // Every page has the same width as the header; paragraphs and form fields cap their own length.
   import type { Snippet } from 'svelte';
   import type { Icon as IconEntry, IconName } from '../icons';
   import { errorText } from '../lib/api';
@@ -44,15 +44,10 @@
     /** Changes with every route; focus and title follow it. */
     routeKey: string;
     children: Snippet;
-    /**
-     * Content width: "wide" (default, about 1600px: lists, tables, detail views) or "readable" (forms,
-     * prose). Set it per route.
-     */
-    width?: 'wide' | 'readable';
     /** Called after the server confirmed the sign-out and the session was cleared (e.g. go to "#/"). */
     onsignedout?: () => void;
   }
-  let { product, nav, current, account, accountMenu, adminMenu = [], routeKey, children, width = 'wide', onsignedout }: Props = $props();
+  let { product, nav, current, account, accountMenu, adminMenu = [], routeKey, children, onsignedout }: Props = $props();
 
   const MAIN_ITEMS = 3;
   /** How long after a route change the shell waits for the page's h1 to appear. */
@@ -168,7 +163,7 @@
 <a class="skip-link" href="#main" onclick={skip}>Skip to content</a>
 
 <header class="app-header">
-  <div class="app-header-inner" data-width="wide">
+  <div class="app-header-inner">
     <a class="brand" href={product.home}><Icon name={product.logo} size={24} /><span>{product.name}</span></a>
     <span class="page-name" aria-hidden="true">{currentLabel}</span>
 
@@ -258,7 +253,7 @@
   </nav>
 {/if}
 
-<main id="main" class="app-main" data-width={width} tabindex="-1" bind:this={main}>
+<main id="main" class="app-main" tabindex="-1" bind:this={main}>
   {@render children()}
 </main>
 

@@ -140,9 +140,9 @@ import { loadSession, session } from '@webmcp-kit/ui/lib/session.svelte';
   an `ApiError` and the person stays signed in, and `AppShell` shows the error inside the still open menu. Pass
   `onsignedout` for what follows (e.g. `onsignedout={() => (location.hash = '#/')}`); there is no `onsignout`. An app
   with its own sign-out button calls `await signOut()` and shows the error it throws.
-- **Page width**: `AppShell` `width` is `'wide'` (default, up to `--content-wide`, 100rem: lists, tables, detail and
-  explore pages) or `'readable'` (`--content-max`, 72rem: forms and prose). Set it per route, e.g.
-  `width={route.name === 'settings' ? 'readable' : 'wide'}`. Dialogs keep their own widths.
+- **Page width**: every page has one width, the header's (`--content-wide`, 100rem), so headings, tabs and edges line
+  up on every page. Paragraphs cap themselves at 72ch and form fields at `--field-max` (40rem); don't narrow a page
+  with app CSS. Dialogs keep their own widths.
 - **Back link**: detail pages pass `back` to `PageHead`, e.g. `<PageHead title={item.name} back={{ href: '#/items',
   label: 'Items' }} />`; it renders "‹ Items" above the h1, read as "Back to Items".
 - **Filters are live.** Every field that filters or searches applies while the person types or chooses: choices at

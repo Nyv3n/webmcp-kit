@@ -1,8 +1,3 @@
 /* The app's own rules: layer "app" wins over the kit's layers. Colours only through the kit's tokens. */
 @layer kit.base, kit.components, app;
 
-@layer app {
-  .home-intro {
-    max-width: var(--content-max);
-  }
-}
