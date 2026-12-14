@@ -89,11 +89,25 @@
     });
   });
 
-  function submit(e: SubmitEvent) {
-    e.preventDefault();
-    applied = { action, outcome, actor: actor.trim() };
+  // Filters apply live: a choice at once, typed text after a pause (the same 250 ms as Combobox), Enter at once.
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  function apply() {
+    clearTimeout(timer);
+    const next = { action, outcome, actor: actor.trim() };
+    if (next.action === applied.action && next.outcome === applied.outcome && next.actor === applied.actor) return;
+    applied = next;
+    cursor = null;
     void load();
   }
+  function applySoon() {
+    clearTimeout(timer);
+    timer = setTimeout(apply, 250);
+  }
+  function submit(e: SubmitEvent) {
+    e.preventDefault();
+    apply();
+  }
+  $effect(() => () => clearTimeout(timer));
 
   function detailText(d: Record<string, unknown>): string {
     return Object.entries(d ?? {})
@@ -109,18 +123,18 @@
       <Field label="Action">
         {#snippet children(f)}
           {#if actions}
-            <select class="input" id={f.id} bind:value={action}>
+            <select class="input" id={f.id} bind:value={action} onchange={apply}>
               <option value="">All actions</option>
               {#each actions as a (a)}<option value={a}>{a}</option>{/each}
             </select>
           {:else}
-            <input class="input" id={f.id} bind:value={action} placeholder="e.g. signin.ok" />
+            <input class="input" id={f.id} bind:value={action} oninput={applySoon} placeholder="e.g. signin.ok" />
           {/if}
         {/snippet}
       </Field>
       <Field label="Outcome">
         {#snippet children(f)}
-          <select class="input" id={f.id} bind:value={outcome}>
+          <select class="input" id={f.id} bind:value={outcome} onchange={apply}>
             <option value="">All outcomes</option>
             <option value="ok">ok</option>
             <option value="denied">denied</option>
@@ -130,10 +144,9 @@
       </Field>
       <Field label="Actor">
         {#snippet children(f)}
-          <input class="input" id={f.id} bind:value={actor} placeholder="Email, system, anonymous" />
+          <input class="input" id={f.id} bind:value={actor} oninput={applySoon} placeholder="Email, system, anonymous" />
         {/snippet}
       </Field>
-      <Button icon="list-filter" type="submit">Filter</Button>
     </form>
   {/if}
 
