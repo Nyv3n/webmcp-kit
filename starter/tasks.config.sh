@@ -17,5 +17,7 @@ KIT_GO_MEM_LIMIT='400MiB'
 # Extra Dockerfile lines: build-stage COPY lines, and (cgo only) runtime COPY lines for native libraries.
 KIT_EXTRA_COPY=''
 KIT_EXTRA_RUNTIME_COPY=''
+# The manifest whose row "| webmcp-kit | <tag> | <commit> | ... |" the gate check reads, relative to the app root.
+KIT_MANIFEST='MANIFEST.md'
 # App targets: names listed here run the shell function target_<name>; kit target names are refused.
 KIT_EXTRA_TARGETS=''

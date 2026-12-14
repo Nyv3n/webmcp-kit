@@ -4,9 +4,11 @@ Gate check: the app builds only on a clean webmcp-kit submodule exactly on the t
 
 .DESCRIPTION
 Fails (exit 1, with a fix-it message) when webmcp-kit/ is missing, not initialised, has local changes, is not
-exactly on a tag, or MANIFEST.md does not list the same tag and commit in its row
+exactly on a tag, or the manifest does not list the same tag and commit in its row
 "| webmcp-kit | <tag> | <commit> | ... |"; also when .golangci.yml (outside the "# app:begin" /
 "# app:end" block), .editorconfig or .gitattributes differ from the kit's copies in webmcp-kit/tooling/.
+The manifest is MANIFEST.md at the app root, or the relative path in the key Manifest of
+tasks.config.psd1 (e.g. 'requirements/MANIFEST.md').
 #>
 param([string]$Root = (Get-Location).Path)
 # Continue: native commands report through exit codes; with Stop, PowerShell 5.1 turns their stderr into errors.
@@ -37,17 +39,26 @@ if ($LASTEXITCODE -ne 0 -or -not $tag) {
 $tag = "$tag".Trim()
 $commit = "$(git -C $kit rev-parse HEAD)".Trim()
 
-$manifest = Join-Path $Root 'MANIFEST.md'
+$manifestName = 'MANIFEST.md'
+$cfgPath = Join-Path $Root 'tasks.config.psd1'
+if (Test-Path $cfgPath) {
+  $cfg = Import-PowerShellDataFile $cfgPath
+  if ($cfg.Manifest) { $manifestName = "$($cfg.Manifest)".Replace('\', '/') }
+}
+if ([IO.Path]::IsPathRooted($manifestName) -or $manifestName -match '(^|/)\.\.(/|$)' -or $manifestName -match '^[A-Za-z]:') {
+  Stop-Gate "manifest path '$manifestName' in tasks.config.psd1 (Manifest) must be relative to the app root and stay inside it, e.g. 'requirements/MANIFEST.md'"
+}
+$manifest = Join-Path $Root $manifestName
 $row = $null
 if (Test-Path $manifest) {
   $row = Get-Content $manifest | Where-Object { $_ -match '^\|\s*`?webmcp-kit`?\s*\|' } | Select-Object -First 1
 }
 if (-not $row) {
-  $problems.Add("MANIFEST.md has no row for the kit; add:`n  | webmcp-kit | $tag | $commit | shared foundation |")
+  $problems.Add("$manifestName has no row for the kit; add:`n  | webmcp-kit | $tag | $commit | shared foundation |")
 } else {
   $cells = ($row.Trim('|') -split '\|') | ForEach-Object { $_.Trim().Trim('`') }
   if ($cells[1] -ne $tag -or $cells[2] -ne $commit) {
-    $problems.Add("MANIFEST.md lists webmcp-kit $($cells[1]) $($cells[2]), but the submodule is at $tag $commit; update the row or check out the listed tag")
+    $problems.Add("$manifestName lists webmcp-kit $($cells[1]) $($cells[2]), but the submodule is at $tag $commit; update the row or check out the listed tag")
   }
 }
 

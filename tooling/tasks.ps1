@@ -39,7 +39,7 @@ $KitTargets = [ordered]@{
   'docker-up'   = 'docker compose up -d with the generated compose file (own terminal tab for logs)'
   'demo'        = 'app-defined demo data (ExtraTargets.demo); default: no demo'
   'designcheck' = 'the design check with design.config.json'
-  'check-kit'   = 'gate check: kit submodule clean, on the tag MANIFEST.md names, shared config unchanged'
+  'check-kit'   = 'gate check: kit submodule clean, on the tag the manifest names, shared config unchanged'
 }
 
 function Fail([string]$Message, [int]$Code = 1) {
