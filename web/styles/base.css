@@ -191,7 +191,7 @@
     font-size: var(--text-lg);
     max-width: 72ch;
   }
-  .reading > * + * {
+  .reading > * + *:not(dialog) {
     margin-top: var(--space-3);
   }
   .reading h1,

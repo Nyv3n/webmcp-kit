@@ -83,6 +83,10 @@ take it into use: [docs/adopting.md](docs/adopting.md), sections 1.3, 1.4, 2.8, 
 
 ### Fixed
 
+- Dialogs placed directly in a page body or reading column sat at the top of the window: the flow spacing
+  (`.page-body > * + *`, `.reading > * + *`) overrode their auto margins. Dialogs are now left out of it.
+- A `Combobox` list opened while its dialog was still scaling in stayed misplaced; popups are placed again when
+  an animation or transition ends.
 - The development provider's sign-in page was titled "Development sign-in · Development sign-in"; it is now
   "Development sign-in". Server pages (`templates`) leave out the ` · <brand>` suffix when the page title equals
   the brand name.
