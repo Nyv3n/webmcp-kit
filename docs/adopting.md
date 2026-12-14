@@ -370,6 +370,12 @@ terminal.
 
 `ExtraTargets` adds app targets; it cannot replace a kit target (only `demo` may be supplied by the app).
 
+Each app on one machine needs its own ports: `Port` (`KIT_PORT`) and, for `local-oidc` mode, `DevidpPort`
+(`KIT_DEVIDP_PORT`). The starter uses 8080 and 8495; a second app on the same machine picks others (e.g. 8081 and
+8496) in both the `.psd1` and the `.sh` file. The setup's settings step refuses a port that is already in use on
+127.0.0.1 (the app port in `local-oidc` and `localhost` mode, the provider port in `local-oidc` mode), naming the
+port and the setting to change.
+
 ### 3.3 Shared lint, editor and git settings
 
 Copy `tooling/.golangci.yml`, `tooling/.editorconfig` and `tooling/.gitattributes` to the app root. The app adds
@@ -432,7 +438,9 @@ proxy settings: [ops/proxy-tls.md](ops/proxy-tls.md); provider registration:
 `--mode team` asks for the public address, the provider and the TLS mode. Steps `kit docker settings secrets
 images check start` are recorded in `.setup-state.json` and skipped once done; `--status`, `--redo <step>`,
 `--reset` (never touches volumes) and `--yes` (values from the environment, for automation) control them. `.env`
-and `secrets/` are readable by the current user only.
+and `secrets/` are readable by the current user only. The settings step stops when a port the app would publish on
+this machine is in use (3.2); when it is the app's own running stack, stop it first (`docker compose -f
+<ComposeFile> down`) and run the step again (`--redo settings`).
 
 ### 3.7 Side by side
 
