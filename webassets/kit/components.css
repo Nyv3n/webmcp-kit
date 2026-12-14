@@ -193,6 +193,8 @@
     flex-direction: column;
     gap: var(--space-1);
     min-width: 0;
+    /* Fields keep a comfortable length on wide pages. */
+    max-width: var(--field-max);
   }
   .field-label {
     font-weight: 500;
@@ -1433,18 +1435,10 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-6);
-    max-width: var(--content-max);
+    /* One page width for every page, the same as the header, so nothing moves between pages. */
+    max-width: var(--content-wide);
     margin: 0 auto;
     padding: var(--space-5) var(--space-5) var(--space-8);
-  }
-  /* Page widths (AppShell width): wide for lists, tables, detail and explore pages; readable for forms and
-     prose. The header always keeps the wide width, so it never moves when a page changes its width. */
-  .app-main[data-width='wide'],
-  .app-header-inner {
-    max-width: var(--content-wide);
-  }
-  .app-main[data-width='readable'] {
-    max-width: var(--content-max);
   }
 
   /* The phone menu: a full-height panel below the header, opened by the Menu button. */

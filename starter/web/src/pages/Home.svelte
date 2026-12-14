@@ -6,7 +6,7 @@
 </script>
 
 <PageHead title="Home" />
-<section class="page-body stack home-intro">
+<section class="page-body stack">
   <p class="lead">Welcome, {name}.</p>
   <p>
     This is the App Name starter. Agents connect to the MCP endpoint at <code class="mono">/mcp</code> with OAuth;

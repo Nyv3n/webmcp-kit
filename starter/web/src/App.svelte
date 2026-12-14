@@ -36,8 +36,6 @@
     void loadSession(api);
   });
 
-  // Pages with a form or prose read better narrow; everything else uses the wide width.
-  const readable = new Set(['authorize', 'device']);
 </script>
 
 {#if !session.loaded}
@@ -54,7 +52,6 @@
     account={{ name: a.name, email: a.email, admin: a.admin }}
     {adminMenu}
     routeKey={hash.split('?')[0] ?? ''}
-    width={readable.has(route.name) ? 'readable' : 'wide'}
     onsignedout={() => (location.hash = '#/')}
   >
     {#snippet accountMenu(close)}

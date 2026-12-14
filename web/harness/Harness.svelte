@@ -68,7 +68,6 @@
   account={{ name: 'Ada Lovelace', email: 'ada@example.org', admin: true }}
   adminMenu={[{ label: 'Allow-list', icon: 'users', href: '#/admin' }]}
   routeKey={route}
-  width={route === 'forms' ? 'readable' : 'wide'}
   onsignedout={() => toast('Signed out (harness).')}
 >
   {#if route === 'basics'}
