@@ -94,8 +94,15 @@
       border-color var(--dur-fast) var(--ease-out),
       color var(--dur-fast) var(--ease-out);
   }
+  /* Hover in the accent tint: table rows hover with --sunken, so a button on a hovered row still changes.
+     Every variant has its own hover rule (the kit's style tests require one). */
   .btn:hover:not(:disabled, [aria-disabled='true']) {
-    background: var(--sunken);
+    border-color: var(--accent-border);
+    background: var(--accent-subtle);
+  }
+  .btn:active:not(:disabled, [aria-disabled='true']) {
+    transform: translateY(1px);
+    border-color: var(--accent-text);
   }
   .btn:disabled,
   .btn[aria-disabled='true'] {
@@ -113,6 +120,10 @@
   }
   .btn-danger {
     color: var(--danger-text);
+  }
+  .btn-danger:hover:not(:disabled, [aria-disabled='true']) {
+    border-color: var(--danger-border);
+    background: var(--danger-subtle);
   }
   .btn-danger-solid {
     border-color: var(--danger-solid);
@@ -154,6 +165,12 @@
   .btn[data-status='failed'] {
     border-color: var(--danger-border);
     color: var(--danger-text);
+  }
+  /* An icon-only copy button shows its result as a word for two seconds. */
+  .btn-icon[data-status='copied'],
+  .btn-icon[data-status='failed'] {
+    width: auto;
+    padding: 0 var(--space-2);
   }
   @media (max-width: 639.98px) {
     .btn-sm {
@@ -224,6 +241,33 @@
   .input-narrow {
     width: auto;
     max-width: 100%;
+  }
+  /* File inputs: the browser's "Choose file" button (localised) sits centred in a field as tall as the
+     other controls and looks like a kit button. */
+  input[type='file'].input {
+    padding: 0 var(--space-3) 0 var(--space-1);
+    line-height: calc(var(--control-h) - 2px);
+    cursor: pointer;
+  }
+  input[type='file']::file-selector-button {
+    min-height: calc(var(--control-h) - 2 * var(--space-1) - 2px);
+    margin: 0 var(--space-3) 0 0;
+    padding: 0 var(--space-3);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    background: var(--sunken);
+    color: var(--fg);
+    font: inherit;
+    font-weight: 500;
+    vertical-align: middle;
+    cursor: pointer;
+    transition: border-color var(--dur-fast) var(--ease-out);
+  }
+  input[type='file']:hover:not(:disabled)::file-selector-button {
+    border-color: var(--fg-muted);
+  }
+  input[type='file']:disabled::file-selector-button {
+    cursor: not-allowed;
   }
   input[type='color'].input {
     width: 3rem;
@@ -842,9 +886,17 @@
   }
 
   /* ---------- Dialog ---------- */
+  /* Centred in the viewport, also when a reset or app rule changed the browser's own margin; a dialog
+     taller than the viewport keeps its head and actions and scrolls its body. */
   .dialog {
+    position: fixed;
+    inset: 0;
+    margin: auto;
     width: min(32rem, calc(100vw - 2 * var(--space-4)));
-    max-height: calc(100vh - 2 * var(--space-4));
+    height: fit-content;
+    max-width: calc(100vw - 2 * var(--space-4));
+    max-height: calc(100dvh - 2 * var(--space-4));
+    overflow: hidden;
     padding: 0;
     border: 1px solid var(--border);
     border-radius: var(--radius-lg);
@@ -853,6 +905,8 @@
     box-shadow: var(--shadow-float);
   }
   .dialog[open] {
+    display: flex;
+    flex-direction: column;
     animation: dialog-in var(--dur-slow) var(--ease-out);
   }
   .dialog::backdrop {
@@ -874,6 +928,62 @@
       opacity: 1;
       transform: none;
     }
+  }
+
+  /* ---------- Combobox: a field with a list of matches below it ---------- */
+  .combobox {
+    position: relative;
+    min-width: 0;
+  }
+  .combobox-pop {
+    position: absolute;
+    top: calc(100% + var(--space-1));
+    left: 0;
+    right: 0;
+    z-index: 30;
+    max-height: min(20rem, 60vh);
+    overflow-y: auto;
+    padding: var(--space-1);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    box-shadow: var(--shadow-float);
+  }
+  .combobox-pop > ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .combobox-option {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-2);
+    min-height: var(--control-h);
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    overflow-wrap: anywhere;
+  }
+  .combobox-option:hover {
+    background: var(--sunken);
+  }
+  .combobox-option[aria-selected='true'] {
+    background: var(--accent-subtle);
+    outline: 2px solid var(--focus);
+    outline-offset: -2px;
+  }
+  .combobox-detail {
+    color: var(--fg-muted);
+    font-size: var(--text-sm);
+  }
+  .combobox-more {
+    color: var(--accent-text);
+    font-weight: 500;
+  }
+  .combobox-msg {
+    padding: var(--space-2) var(--space-3);
+    color: var(--fg-muted);
+    font-size: var(--text-sm);
   }
 
   /* ---------- Toasts ---------- */
@@ -1012,10 +1122,16 @@
     gap: var(--space-3);
     padding: var(--space-4) var(--space-4) 0 var(--space-5);
   }
+  .dialog-head,
+  .dialog-actions {
+    flex: none;
+  }
   .dialog-body {
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
+    min-height: 0;
+    overflow-y: auto;
     padding: var(--space-3) var(--space-5) var(--space-5);
   }
   .dialog-body:has(+ .dialog-actions) {
@@ -1047,6 +1163,12 @@
     border-bottom: 1px solid var(--border);
     color: var(--fg-muted);
     font-size: var(--text-sm);
+    overflow-wrap: anywhere;
+  }
+  /* A result shown inside an open menu (the account menu's failed sign-out). */
+  .menu-status {
+    max-width: 18rem;
+    padding: var(--space-2) var(--space-3);
     overflow-wrap: anywhere;
   }
   .menu-list {
@@ -1132,6 +1254,22 @@
   }
   .page-title .lead {
     margin-top: var(--space-3);
+  }
+  /* Back link of a detail page, above the h1; the chevron points left. */
+  .page-back {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    margin-bottom: var(--space-2);
+    font-size: var(--text-sm);
+    font-weight: 500;
+    text-decoration: none;
+  }
+  .page-back:hover {
+    text-decoration: underline;
+  }
+  .page-back > .icon {
+    transform: rotate(90deg);
   }
   .page-actions {
     display: flex;
@@ -1298,6 +1436,16 @@
     max-width: var(--content-max);
     margin: 0 auto;
     padding: var(--space-5) var(--space-5) var(--space-8);
+  }
+  /* Page widths (AppShell width): wide for lists, tables, detail and explore pages; readable for forms and
+     prose. The header follows the page so its edges line up with the content. */
+  .app-main[data-width='wide'],
+  .app-header-inner[data-width='wide'] {
+    max-width: var(--content-wide);
+  }
+  .app-main[data-width='readable'],
+  .app-header-inner[data-width='readable'] {
+    max-width: var(--content-max);
   }
 
   /* The phone menu: a full-height panel below the header, opened by the Menu button. */

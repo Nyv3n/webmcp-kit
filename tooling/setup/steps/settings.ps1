@@ -1,10 +1,32 @@
 # Step settings: asks for the required settings and the TLS mode, writes .env and renders the compose
 # file (and the Caddyfile for acme and own-cert). TLS settings are Caddy's (CADDY_*), never the app's.
+# Ports the app publishes on this machine's loopback (the app port in localhost mode, also the development
+# provider's in local-oidc mode) must be free: each app on one machine needs its own.
+
+# Test-PortBusy is true when something on this machine already accepts or holds 127.0.0.1:<port>.
+function Test-PortBusy([int]$Port) {
+  $c = New-Object Net.Sockets.TcpClient
+  try {
+    if ($c.ConnectAsync('127.0.0.1', $Port).Wait(500) -and $c.Connected) { return $true }
+  } catch { } finally { $c.Dispose() }
+  $l = New-Object Net.Sockets.TcpListener ([Net.IPAddress]::Loopback, $Port)
+  try { $l.Start(); return $false } catch { return $true } finally { try { $l.Stop() } catch { } }
+}
+
+function Assert-PortFree([int]$Port, [string]$Setting) {
+  if (-not (Test-PortBusy $Port)) { return }
+  Fail ("port $Port ($Setting) is already in use on 127.0.0.1. Each app on this machine needs its own ports: " +
+    "set $Setting to a free port and run the setup again. If this app's own stack holds it, stop it first: " +
+    "$Docker compose -f $($Cfg.ComposeFile) down")
+}
+
 function Invoke-StepSettings {
   $lines = New-Object System.Collections.Generic.List[string]
   $lines.Add("# Written by the setup script (mode $($State.mode)). Secrets live in secrets/, not here.")
   $devidp = 'no'
   if ($State.mode -eq 'local-oidc') {
+    Assert-PortFree $Cfg.Port 'Port in tasks.config.psd1'
+    Assert-PortFree $SetupCfg.DevidpPort 'DevidpPort in setup.config.psd1'
     $tls = 'localhost'
     $devidp = 'yes'
     $url = "http://127.0.0.1:$($Cfg.Port)"
@@ -15,6 +37,7 @@ function Invoke-StepSettings {
   } else {
     $tls = Ask 'CADDY_TLS_MODE' 'TLS mode: acme (automatic certificates), own-cert (your certificate files), own-proxy (your reverse proxy), localhost (this machine only)' 'acme'
     if ($tls -notin 'acme', 'own-cert', 'own-proxy', 'localhost') { Fail "CADDY_TLS_MODE must be acme, own-cert, own-proxy or localhost, not '$tls'" }
+    if ($tls -eq 'localhost') { Assert-PortFree $Cfg.Port 'Port in tasks.config.psd1' }
     $default = if ($tls -eq 'localhost') { "http://127.0.0.1:$($Cfg.Port)" } else { '' }
     $url = Ask "${P}PUBLIC_URL" 'Address people open (e.g. https://app.example.com)' $default
     if ($tls -ne 'localhost' -and $url -notmatch '^https://[^/]+$') { Fail "${P}PUBLIC_URL must be https://<host> without a path in TLS mode $tls, not '$url'" }

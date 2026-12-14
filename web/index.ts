@@ -8,6 +8,12 @@ export { default as AuditTable } from './components/AuditTable.svelte';
 export { default as Badge } from './components/Badge.svelte';
 export { default as Breadcrumb } from './components/Breadcrumb.svelte';
 export { default as Button } from './components/Button.svelte';
+export {
+  default as Combobox,
+  type ComboboxOption,
+  type ComboboxPage,
+  type ComboboxSearch,
+} from './components/Combobox.svelte';
 export { default as ConfirmHost } from './components/ConfirmHost.svelte';
 export { default as ConsentPage } from './components/ConsentPage.svelte';
 export { default as CopyButton } from './components/CopyButton.svelte';
@@ -39,7 +45,7 @@ export { ApiError, createClient, errorText, type ApiClient, type ClientOptions, 
 export { copyText } from './lib/clipboard';
 export { answer, confirmAction, confirmation, questionParts, type ConfirmRequest } from './lib/confirm.svelte';
 export { href, hrefQuery, matchRoute, pageTitle, routeQuery, type Route, type RouteDef } from './lib/router';
-export { clearSession, loadSession, session, type Account } from './lib/session.svelte';
+export { clearSession, loadSession, session, signOut, type Account } from './lib/session.svelte';
 export { parseTheme, setTheme, theme, type Theme } from './lib/theme.svelte';
 export { relativeTime, timeUntil } from './lib/time';
 export { dismiss, toast, toasts, type Toast } from './lib/toast.svelte';

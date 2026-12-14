@@ -1,6 +1,36 @@
 # Step settings: asks for the required settings and the TLS mode, writes .env and renders the compose
 # file (and the Caddyfile for acme and own-cert). TLS settings are Caddy's (CADDY_*), never the app's.
+# Ports the app publishes on this machine's loopback (the app port in localhost mode, also the development
+# provider's in local-oidc mode) must be free: each app on one machine needs its own.
+
+# port_busy <port>: true when something on this machine listens on TCP <port>. Uses the first of ss, lsof,
+# nc and netstat that exists; with none of them the port is not checked.
+port_busy() {
+  if command -v ss >/dev/null 2>&1; then
+    ss -Hltn "sport = :$1" 2>/dev/null | grep -q .
+  elif command -v lsof >/dev/null 2>&1; then
+    lsof -nP -iTCP:"$1" -sTCP:LISTEN >/dev/null 2>&1
+  elif command -v nc >/dev/null 2>&1; then
+    nc -z 127.0.0.1 "$1" >/dev/null 2>&1
+  elif command -v netstat >/dev/null 2>&1; then
+    netstat -an 2>/dev/null | grep -Eq "[.:]$1[[:space:]].*LISTEN"
+  else
+    return 1
+  fi
+}
+
+# port_free <port> <setting>: stops the setup when <port> is in use, naming the setting to change.
+port_free() {
+  port_busy "$1" || return 0
+  rm -f "$ENV_FILE.tmp"
+  fail "port $1 ($2) is already in use on 127.0.0.1. Each app on this machine needs its own ports: set $2 to a free port and run the setup again. If this app's own stack holds it, stop it first: docker compose -f $KIT_COMPOSE_FILE down"
+}
+
 step_settings() {
+  if [ "$STATE_MODE" = local-oidc ]; then
+    port_free "$KIT_PORT" "KIT_PORT in tasks.config.sh"
+    port_free "$KIT_DEVIDP_PORT" "KIT_DEVIDP_PORT in setup.config.sh"
+  fi
   devidp=no
   tmp="$ENV_FILE.tmp"
   (umask 077 && : >"$tmp")
@@ -18,6 +48,7 @@ step_settings() {
   else
     tls=$(ask CADDY_TLS_MODE 'TLS mode: acme (automatic certificates), own-cert (your certificate files), own-proxy (your reverse proxy), localhost (this machine only)' acme) || exit 1
     case $tls in acme | own-cert | own-proxy | localhost) ;; *) rm -f "$tmp"; fail "CADDY_TLS_MODE must be acme, own-cert, own-proxy or localhost, not '$tls'" ;; esac
+    if [ "$tls" = localhost ]; then port_free "$KIT_PORT" "KIT_PORT in tasks.config.sh"; fi
     default=''
     [ "$tls" = localhost ] && default="http://127.0.0.1:$KIT_PORT"
     url=$(ask "${P}PUBLIC_URL" 'Address people open (e.g. https://app.example.com)' "$default") || exit 1

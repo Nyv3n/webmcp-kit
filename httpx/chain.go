@@ -88,7 +88,7 @@ func KitPublic() []Route {
 		{"GET", "/.well-known/oauth-protected-resource"}, {"GET", "/.well-known/oauth-protected-resource/"},
 		{"POST", "/oauth/register"}, {"GET", "/oauth/authorize"}, {"POST", "/oauth/token"}, {"POST", "/oauth/revoke"},
 		{"POST", "/oauth/device/authorize"},
-		{"GET", "/{$}"}, {"GET", "/_kit/"},
+		{"GET", "/{$}"}, {"GET", "/_kit/"}, {"GET", "/favicon.svg"}, {"GET", "/favicon.ico"},
 	}
 }
 

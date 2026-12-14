@@ -1,10 +1,10 @@
 <script lang="ts">
   // The app frame: loads who is signed in, shows the sign-in card to everyone else, and renders the
   // current hash route inside the kit's AppShell.
-  import { AppShell, SignInCard, Skeleton, Status, clearSession, loadSession, matchRoute, session, toast } from '@webmcp-kit/ui';
+  import { AppShell, SignInCard, Skeleton, Status, loadSession, matchRoute, session, toast } from '@webmcp-kit/ui';
   import type { IconEntry } from '@webmcp-kit/ui';
   import logo from '../logo.json';
-  import { api, auth } from './api';
+  import { api } from './api';
   import { routes } from './routes';
   import Account from './pages/Account.svelte';
   import AllowList from './pages/AllowList.svelte';
@@ -36,14 +36,8 @@
     void loadSession(api);
   });
 
-  async function signOut() {
-    try {
-      await auth.post('/auth/logout');
-    } finally {
-      clearSession();
-      location.hash = '#/';
-    }
-  }
+  // Pages with a form or prose read better narrow; everything else uses the wide width.
+  const readable = new Set(['authorize', 'device']);
 </script>
 
 {#if !session.loaded}
@@ -60,10 +54,11 @@
     account={{ name: a.name, email: a.email, admin: a.admin }}
     {adminMenu}
     routeKey={hash.split('?')[0] ?? ''}
-    onsignout={signOut}
+    width={readable.has(route.name) ? 'readable' : 'wide'}
+    onsignedout={() => (location.hash = '#/')}
   >
     {#snippet accountMenu(close)}
-      <a class="menu-item" href="#/account" onclick={close}>Account and agents</a>
+      <a class="menu-item" href="#/account" onclick={close}>Account</a>
     {/snippet}
     {#if route.name === 'home'}
       <Home name={a.name || a.email} />

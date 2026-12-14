@@ -11,6 +11,7 @@
   import Badge from '../components/Badge.svelte';
   import Breadcrumb from '../components/Breadcrumb.svelte';
   import Button from '../components/Button.svelte';
+  import Combobox from '../components/Combobox.svelte';
   import ConsentPage from '../components/ConsentPage.svelte';
   import CopyButton from '../components/CopyButton.svelte';
   import Dialog from '../components/Dialog.svelte';
@@ -51,6 +52,10 @@
   let dialogOpen = $state(false);
   let secretShown = $state(true);
   let busy = $state(false);
+  const fruit = ['Apple', 'Apricot', 'Banana', 'Blackberry', 'Blueberry', 'Cherry', 'Date', 'Fig', 'Grape', 'Kiwi', 'Lemon', 'Lime'].map((f) => ({
+    value: f.toLowerCase(),
+    label: f,
+  }));
 </script>
 
 {#if route === 'signin'}
@@ -63,7 +68,8 @@
   account={{ name: 'Ada Lovelace', email: 'ada@example.org', admin: true }}
   adminMenu={[{ label: 'Allow-list', icon: 'users', href: '#/admin' }]}
   routeKey={route}
-  onsignout={() => toast('Signed out (harness).')}
+  width={route === 'forms' ? 'readable' : 'wide'}
+  onsignedout={() => toast('Signed out (harness).')}
 >
   {#if route === 'basics'}
     <Breadcrumb items={[{ label: 'Harness', href: '#/' }, { label: 'Basics' }]} />
@@ -103,8 +109,16 @@
       </div>
     </div>
   {:else if route === 'forms'}
-    <PageHead title="Forms" />
+    <PageHead title="Forms" back={{ href: '#/', label: 'Basics' }} />
     <form class="panel form-grid" onsubmit={(e) => e.preventDefault()}>
+      <Field label="Fruit" help="Type to filter; arrows, Enter and Escape work.">
+        {#snippet children(f)}
+          <Combobox id={f.id} describedby={f.describedby} label="Fruit" pageSize={5} options={fruit} />
+        {/snippet}
+      </Field>
+      <Field label="Attachment">
+        {#snippet children(f)}<input class="input" type="file" id={f.id} />{/snippet}
+      </Field>
       <Field label="Name" help="Shown to other people.">
         {#snippet children(f)}<input class="input" id={f.id} aria-describedby={f.describedby} />{/snippet}
       </Field>

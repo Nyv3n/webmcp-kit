@@ -1,5 +1,6 @@
 <script lang="ts">
-  // Copies text; the label turns into "Copied" or "Copy failed" for two seconds and is announced.
+  // Copies text; icon and label turn into "Copied" or "Copy failed" for two seconds (shown as a word also on an
+  // icon-only button, in the success or danger colour) and are announced.
   import { copyText } from '../lib/clipboard';
   import type { IconName } from '../icons';
   import Icon from './Icon.svelte';
@@ -45,6 +46,6 @@
   {onclick}
   data-status={status}
 >
-  <Icon name={shownIcon} /><span class:sr-only={iconOnly}>{shown}</span>
+  <Icon name={shownIcon} /><span class:sr-only={iconOnly && status === 'idle'}>{shown}</span>
 </button>
 <span class="sr-only" role="status" aria-live="polite">{status === 'idle' ? '' : shown}</span>

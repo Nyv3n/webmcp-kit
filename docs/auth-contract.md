@@ -19,6 +19,7 @@ is the public URL (`<APP>_PUBLIC_URL`, origin only). `<name>` is the app's cooki
 | `POST /oauth/revoke` | RFC 7009 |
 | `POST /oauth/device/authorize` | RFC 8628 device authorization |
 | `GET /`, static assets of the SPA and `webassets` (`/_kit/*`) | shell and assets, no data |
+| `GET /favicon.svg`, `GET /favicon.ico` | the tab icon (`webassets.FaviconHandler`): the logo in the accent colour, no data |
 | app-declared static files | listed by the app, no data (e.g. hook scripts) |
 
 Everything else: 401 problem `unauthorized` for anonymous callers. `GET /device` and `POST /auth/logout` are not

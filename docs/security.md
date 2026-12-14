@@ -33,7 +33,7 @@ runs it against an app.
 `GET /api/v1/healthz`, `GET /api/v1/readyz`, `GET /auth/login`, `GET /auth/callback`,
 `GET /.well-known/oauth-authorization-server`, `GET /.well-known/oauth-protected-resource[/<path>]`,
 `POST /oauth/register`, `GET /oauth/authorize`, `POST /oauth/token`, `POST /oauth/revoke`,
-`POST /oauth/device/authorize`, `GET /` and `GET /_kit/*`, plus the app's declared static files
+`POST /oauth/device/authorize`, `GET /`, `GET /_kit/*`, `GET /favicon.svg` and `GET /favicon.ico`, plus the app's declared static files
 (`httpx.Options.Public`). `httpx.KitPublic()` returns the kit's list.
 
 ## Limits
@@ -64,7 +64,7 @@ same `<area>.<verb>` form. Entries never hold secrets.
 | `headers` | security headers on every kind of answer, HSTS only when hosted, no `Server` |
 | `problems` | RFC 9457 fields, `request_id` equal to `X-Request-ID`, field and rule on invalid input |
 | `signin` | success and cookies, refusal pages, cancelled and expired sign-ins, return path rules, binding and reset |
-| `sessions` | cookie attributes, unknown cookie, logout, `GET /api/v1/me` |
+| `sessions` | cookie attributes, unknown cookie, logout (the old session cookie is refused afterwards), `GET /api/v1/me` |
 | `csrf` | Origin and token rules, token bound to the session |
 | `allowlist` | REST rows, removal cascade over kit and app kinds, impact equals what removal ends, accounts |
 | `credentials` | prefix registry, credential format, wrong kind per surface, redaction in logs |

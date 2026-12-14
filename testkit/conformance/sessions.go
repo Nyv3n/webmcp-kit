@@ -50,7 +50,10 @@ func groupSessions(t *testing.T, h *harness) {
 	})
 	t.Run("logout", func(t *testing.T) {
 		c := h.client()
-		h.signIn(t, c, "bob@example.test", "/")
+		old := cookieNamed(h.signIn(t, c, "bob@example.test", "/"), "_session")
+		if old == nil {
+			t.Fatal("no session cookie")
+		}
 		if a := h.call(t, c, "GET", "/api/v1/me", nil, false); a.status != 200 || a.header.Get("Cache-Control") != "no-store" {
 			t.Fatalf("me: %d", a.status)
 		}
@@ -60,6 +63,13 @@ func groupSessions(t *testing.T, h *harness) {
 		}
 		if a := h.call(t, c, "GET", "/api/v1/me", nil, false); a.status != http.StatusUnauthorized {
 			t.Fatalf("me after logout: %d", a.status)
+		}
+		// The browser drops the expired cookie, but the server must end the session too: the old cookie,
+		// sent again by a client that kept it, is refused.
+		req, _ := http.NewRequest(http.MethodGet, h.base+"/api/v1/me", nil) //nolint:noctx // test client
+		req.AddCookie(&http.Cookie{Name: old.Name, Value: old.Value})       //nolint:gosec // G124: a replayed request cookie, not a cookie that is set
+		if a := h.do(t, h.client(), req); a.status != http.StatusUnauthorized {
+			t.Fatalf("old session cookie after logout: %d, want 401 (the session must end on the server)", a.status)
 		}
 		if a := h.call(t, h.client(), "POST", "/auth/logout", nil, false); a.status != http.StatusUnauthorized {
 			t.Fatalf("logout without session: %d", a.status)

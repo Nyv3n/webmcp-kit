@@ -1,12 +1,15 @@
 <script lang="ts">
   // Who may sign in: the allow-list with its accounts. Admins add people (one-field dialog), grant or
   // remove admin, disable or enable accounts, reset a sign-in binding and remove people after seeing
-  // what ends with them (sessions, agents, device requests and the app's own credentials).
+  // what ends with them (sessions, agents, device requests and the app's own credentials). The filter is a
+  // Combobox: the table follows what the admin types (after a pause) and the list suggests people; choosing one
+  // filters the table to that person.
   import { ApiError, errorText, type ApiClient } from '../lib/api';
   import { confirmAction } from '../lib/confirm.svelte';
   import { toast } from '../lib/toast.svelte';
   import Badge from './Badge.svelte';
   import Button from './Button.svelte';
+  import Combobox, { type ComboboxOption, type ComboboxPage } from './Combobox.svelte';
   import Dialog from './Dialog.svelte';
   import Empty from './Empty.svelte';
   import Field from './Field.svelte';
@@ -54,7 +57,6 @@
   let loaded = $state(false);
   let busy = $state(false);
   let error = $state('');
-  let filter = $state('');
   let applied = '';
 
   let adding = $state(false);
@@ -94,9 +96,30 @@
     onchange?.();
   }
 
-  function search(e: SubmitEvent) {
-    e.preventDefault();
-    applied = filter.trim();
+  /**
+   * suggest answers the people matching what the admin types, for the filter's list. The first page of an
+   * answer also becomes the table: the filter applies live, after the Combobox's pause in typing, with one
+   * request for both.
+   */
+  async function suggest(q: string, from: string | null): Promise<ComboboxPage> {
+    const path = `/allowlist?q=${enc(q.trim())}` + (from ? `&cursor=${enc(from)}` : '');
+    const page = await client.get<{ items: Entry[]; next_cursor: string | null }>(path);
+    if (from === null) {
+      applied = q.trim();
+      entries = page.items;
+      cursor = page.next_cursor;
+      error = '';
+    }
+    return {
+      items: page.items.map((x) => ({ value: x.email, label: x.email, detail: x.account?.name || undefined })),
+      next_cursor: page.next_cursor,
+    };
+  }
+
+  /** applyFilter shows the table for a chosen person, typed text (Enter) or everyone (cleared). */
+  function applyFilter(q: string) {
+    applied = q.trim();
+    cursor = null;
     void load();
   }
 
@@ -202,14 +225,21 @@
     <Button icon="plus" variant="primary" onclick={openAdd}>Add person</Button>
   </div>
 
-  <form class="form-inline" role="search" onsubmit={search}>
+  <div class="form-inline" role="search">
     <Field label="Filter">
       {#snippet children(f)}
-        <input class="input" type="search" id={f.id} aria-describedby={f.describedby} bind:value={filter} placeholder="Email or name" />
+        <Combobox
+          id={f.id}
+          describedby={f.describedby}
+          label="People"
+          placeholder="Email or name"
+          search={suggest}
+          onselect={(o: ComboboxOption | null) => applyFilter(o?.value ?? '')}
+          onsubmit={applyFilter}
+        />
       {/snippet}
     </Field>
-    <Button icon="search" type="submit">Search</Button>
-  </form>
+  </div>
 
   {#if error}<Status>{error}</Status>{/if}
 
