@@ -11,6 +11,8 @@ services:
       {{ENV_PREFIX}}OIDC_ISSUER: ${{{ENV_PREFIX}}OIDC_ISSUER:-https://accounts.google.com}
       {{ENV_PREFIX}}OIDC_CLIENT_ID: ${{{ENV_PREFIX}}OIDC_CLIENT_ID:?run the setup script}
       {{ENV_PREFIX}}OIDC_CLIENT_SECRET_FILE: /run/secrets/oidc_client_secret
+      # The prompt that shows the provider's account chooser (switching accounts): select_account or login.
+      {{ENV_PREFIX}}OIDC_SWITCH_PROMPT: ${{{ENV_PREFIX}}OIDC_SWITCH_PROMPT:-select_account}
       {{ENV_PREFIX}}ADMIN_EMAILS: ${{{ENV_PREFIX}}ADMIN_EMAILS:?run the setup script}
       {{ENV_PREFIX}}ADMIN_TOKEN_FILE: /run/secrets/admin_token
       {{ENV_PREFIX}}ADMIN_TOKEN_DISABLED: ${{{ENV_PREFIX}}ADMIN_TOKEN_DISABLED:-false}
