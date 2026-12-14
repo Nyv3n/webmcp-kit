@@ -1,5 +1,7 @@
 <script lang="ts">
-  // The audit log for admins: newest first, filtered by action, outcome and actor, paged by cursor.
+  // An audit log, newest first, filtered by action, outcome and actor, paged by cursor. By default the
+  // admin log at /audit; apps point it at their own endpoint with the same query and page shape.
+  import { untrack } from 'svelte';
   import { errorText, type ApiClient } from '../lib/api';
   import Badge from './Badge.svelte';
   import Button from './Button.svelte';
@@ -24,11 +26,18 @@
   }
   interface Props {
     client: ApiClient;
+    /**
+     * API path of the audit endpoint (default the admin log, `/audit`), e.g. `/projects/tools/audit`. It answers
+     * GET <path>?limit=&action=&outcome=&actor=&cursor= with { items, next_cursor }; the table reloads when it changes.
+     */
+    path?: string;
+    /** Show the action, outcome and actor filters (default true); false for an endpoint without them. */
+    filters?: boolean;
     /** Action names offered in the filter; without them the filter is a text field. */
     actions?: string[];
     pageSize?: number;
   }
-  let { client, actions, pageSize = 50 }: Props = $props();
+  let { client, path = '/audit', filters = true, actions, pageSize = 50 }: Props = $props();
 
   const tones = { ok: 'success', denied: 'warning', failed: 'danger' } as const;
 
@@ -41,8 +50,11 @@
   let outcome = $state('');
   let actor = $state('');
   let applied = { action: '', outcome: '', actor: '' };
+  // Only the latest request may update the table (a path change can overtake an answer in flight).
+  let latest = 0;
 
   async function load(more = false) {
+    const mine = ++latest;
     busy = true;
     error = '';
     try {
@@ -51,19 +63,31 @@
       if (applied.outcome) q.set('outcome', applied.outcome);
       if (applied.actor) q.set('actor', applied.actor);
       if (more && cursor) q.set('cursor', cursor);
-      const page = await client.get<{ items: Entry[]; next_cursor: string | null }>(`/audit?${q}`);
+      const page = await client.get<{ items: Entry[]; next_cursor: string | null }>(`${path}?${q}`);
+      if (mine !== latest) return;
       // Entries added meanwhile can shift a page; show each entry once.
       const seen = new Set(entries.map((x) => x.id));
       entries = more ? [...entries, ...page.items.filter((x) => !seen.has(x.id))] : page.items;
       cursor = page.next_cursor;
     } catch (e) {
-      error = errorText(e);
+      if (mine === latest) error = errorText(e);
     } finally {
-      loaded = true;
-      busy = false;
+      if (mine === latest) {
+        loaded = true;
+        busy = false;
+      }
     }
   }
-  void load();
+  // Load on start and again from the first page whenever the endpoint changes.
+  $effect(() => {
+    void path;
+    untrack(() => {
+      entries = [];
+      cursor = null;
+      loaded = false;
+      void load();
+    });
+  });
 
   function submit(e: SubmitEvent) {
     e.preventDefault();
@@ -80,36 +104,38 @@
 </script>
 
 <section class="stack">
-  <form class="form-inline" onsubmit={submit}>
-    <Field label="Action">
-      {#snippet children(f)}
-        {#if actions}
-          <select class="input" id={f.id} bind:value={action}>
-            <option value="">All actions</option>
-            {#each actions as a (a)}<option value={a}>{a}</option>{/each}
+  {#if filters}
+    <form class="form-inline" onsubmit={submit}>
+      <Field label="Action">
+        {#snippet children(f)}
+          {#if actions}
+            <select class="input" id={f.id} bind:value={action}>
+              <option value="">All actions</option>
+              {#each actions as a (a)}<option value={a}>{a}</option>{/each}
+            </select>
+          {:else}
+            <input class="input" id={f.id} bind:value={action} placeholder="e.g. signin.ok" />
+          {/if}
+        {/snippet}
+      </Field>
+      <Field label="Outcome">
+        {#snippet children(f)}
+          <select class="input" id={f.id} bind:value={outcome}>
+            <option value="">All outcomes</option>
+            <option value="ok">ok</option>
+            <option value="denied">denied</option>
+            <option value="failed">failed</option>
           </select>
-        {:else}
-          <input class="input" id={f.id} bind:value={action} placeholder="e.g. signin.ok" />
-        {/if}
-      {/snippet}
-    </Field>
-    <Field label="Outcome">
-      {#snippet children(f)}
-        <select class="input" id={f.id} bind:value={outcome}>
-          <option value="">All outcomes</option>
-          <option value="ok">ok</option>
-          <option value="denied">denied</option>
-          <option value="failed">failed</option>
-        </select>
-      {/snippet}
-    </Field>
-    <Field label="Actor">
-      {#snippet children(f)}
-        <input class="input" id={f.id} bind:value={actor} placeholder="Email, system, anonymous" />
-      {/snippet}
-    </Field>
-    <Button icon="list-filter" type="submit">Filter</Button>
-  </form>
+        {/snippet}
+      </Field>
+      <Field label="Actor">
+        {#snippet children(f)}
+          <input class="input" id={f.id} bind:value={actor} placeholder="Email, system, anonymous" />
+        {/snippet}
+      </Field>
+      <Button icon="list-filter" type="submit">Filter</Button>
+    </form>
+  {/if}
 
   {#if error}<Status>{error}</Status>{/if}
 
@@ -137,7 +163,9 @@
               <td data-label="Time" class="nowrap"><Time iso={e.at} mode="exact" /></td>
               <td data-label="Actor"><code>{e.actor}</code></td>
               <td data-label="Action"><strong>{e.action}</strong></td>
-              <td data-label="Target">{#if e.target}<code>{e.target}</code>{/if}</td>
+              <td data-label="Target">
+                {#if e.target}<code>{e.target}</code>{/if}
+              </td>
               <td data-label="Outcome"><Badge tone={tones[e.outcome] ?? 'neutral'}>{e.outcome}</Badge></td>
               <td data-label="Details" class="muted">{detailText(e.detail)}</td>
             </tr>

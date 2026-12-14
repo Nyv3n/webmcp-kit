@@ -1,3 +1,5 @@
+//go:build !webmcpkit_production
+
 package conformance
 
 import (

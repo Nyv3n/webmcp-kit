@@ -1,8 +1,8 @@
 # Adopting webmcp-kit
 
 How an app takes the kit into use. Part 1 covers the design package (kit v0.1.0), part 2 the server and auth
-packages (kit v0.2.0), part 3 the tooling, container templates and the starter (kit v0.3.0). What changes between versions is listed in
-[CHANGELOG.md](../CHANGELOG.md).
+packages (kit v0.2.0), part 3 the tooling, container templates and the starter (kit v0.3.0), part 4 the versioning
+policy from kit v1.0.0 on. What changes between versions is listed in [CHANGELOG.md](../CHANGELOG.md).
 
 ## 1. Design package
 
@@ -102,6 +102,12 @@ import { loadSession, session } from '@webmcp-kit/ui/lib/session.svelte';
 - `Skeleton` kinds: `rows` (table), `cards` (card grid), `text` (lines) and `block` (one tall area such as a
   chart, an editor or a preview).
 - Badge tones other than the kit's render the class `badge-<tone>`; the app defines it in a colour file (1.5).
+- `AuditTable` reads the admin log at `/audit` by default. For another audit view (e.g. one project's history) pass
+  `path`: ``<AuditTable client={api} path={`/projects/${slug}/audit`} filters={false} />``. The endpoint answers
+  `GET <path>?limit=<n>[&action=&outcome=&actor=][&cursor=]` with `{ "items": [...], "next_cursor": string | null }`,
+  each item shaped like the kit's audit entries (`id`, `at`, `actor`, `action`, `target`, `outcome` `ok`/`denied`/
+  `failed`, `detail` object; `audit.Handler` answers exactly this). `filters={false}` hides the action, outcome
+  and actor form for an endpoint that does not filter. The table starts again from the first page when `path` changes.
 
 ### 1.5 Design check
 
@@ -296,6 +302,36 @@ manual check, run `go run ./webmcp-kit/cmd/devidp -prefix MYAPP -client myapp:de
 in one terminal tab and the app with the printed settings in another, then sign in as alice (admin), as mallory
 (email not verified) and as a person who is not on the list.
 
+### 2.8 The development provider in the app's tests, demos and tools
+
+`testkit/devidptest` is the kit's development OpenID provider as a library. `Start(t, clients...)` runs it for one
+test with the fixed test people. For a test helper package, a demo or a seed script that needs its own people,
+issuer address or clock, use `New` and `SignIn`, which need no `testing.TB`:
+
+```go
+idpSrv := httptest.NewUnstartedServer(nil) // or a listener on 127.0.0.1 in a demo
+idp, err := devidptest.New(devidptest.Options{
+	Issuer:  "http://" + idpSrv.Listener.Addr().String(),
+	Clients: []devidptest.Client{{ID: "myapp", Secret: "dev-secret", Redirects: []string{base + "/auth/callback"}}},
+	People:  []devidptest.Person{{Email: "alice@example.test", Name: "Alice"}, {Email: "bob@example.test"}},
+	Now:     clock.Now, // optional: the same clock the app uses
+})
+idpSrv.Config.Handler = idp.Handler()
+idpSrv.Start()
+// start the app with <PREFIX>_OIDC_ISSUER=idp.Issuer(), client id and secret as above, then:
+cookie, err := devidptest.SignIn(ctx, nil, base, "alice@example.test") // the app's "<name>_session" cookie
+```
+
+`People` defaults to `DefaultPeople()` (alice, bob, carol, and mallory with an unverified email). `SignIn` returns
+`devidptest.ErrNotSignedIn` when the app refuses the person, and another error when the provider does not know them.
+
+The provider signs in anyone who picks a person, so it stays out of production in two ways: `New` and `Start` refuse
+an issuer that is not a plain-http loopback URL and redirect URIs that are not loopback, and every file of the package
+has the build constraint `!webmcpkit_production`. The task runner's `build` target and the image build compile the
+app with `-tags embedweb,webmcpkit_production`, so a production package that imports `devidptest` does not compile.
+The shared lint configuration allows the import outside `_test.go` files; only `testkit/conformance` and
+`testkit/design` stay test-only.
+
 ## 3. Tooling, containers and the starter
 
 A new app starts from the starter: `webmcp-kit/tooling/new-app.ps1 -Name 'Demo Board' -Slug demo -Prefix DEMO
@@ -401,3 +437,25 @@ and `secrets/` are readable by the current user only.
 ### 3.7 Side by side
 
 What "both apps conform" means at kit v1.0.0: [side-by-side.md](side-by-side.md).
+
+## 4. Versions and upgrades
+
+From v1.0.0 the kit follows [Semantic Versioning](https://semver.org/) for its whole public API: exported Go
+identifiers of every package outside `internal/`, Svelte components and their props, the `@webmcp-kit/ui` exports,
+CSS class and token names, the settings names under the app's prefix, the HTML templates, the auth contract
+([auth-contract.md](auth-contract.md)), the task runner targets and config keys, the setup script's options, the
+Dockerfile and compose templates and their parameters, and the shared lint, editor and git settings.
+
+- **MAJOR** (`v2.0.0`): something an app relies on is removed, renamed or behaves differently in a way that can break
+  it (including a stricter security default an app must act on). The commit carries `!`, and the changelog's
+  "What apps must change" says exactly what to do.
+- **MINOR** (`v1.1.0`): something is added (a package, function, prop, setting with a safe default, target), or
+  something is deprecated. Deprecated parts keep working until the next MAJOR and are marked `Deprecated:` in Go
+  and in the changelog.
+- **PATCH** (`v1.0.1`): fixes that need no change in the app, or only an optional one.
+
+Changes to the shared configuration files (`tooling/.golangci.yml` outside the app block, `.editorconfig`,
+`.gitattributes`) make `check-kit` report drift until the app copies them again; the changelog names them.
+
+To upgrade: check out the new tag in the `webmcp-kit/` submodule, update the row in the manifest, copy the shared
+configuration files if the changelog names them, follow "What apps must change", then run `scripts/dev.* all`.

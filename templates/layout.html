@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<title>{{.Title}} · {{.Brand.Name}}</title>
+<title>{{.Title}}{{if ne .Title .Brand.Name}} · {{.Brand.Name}}{{end}}</title>
 <script src="{{.Assets.Theme}}"></script>
 <link rel="stylesheet" href="{{.Assets.Tokens}}">
 <link rel="stylesheet" href="{{.Assets.Base}}">

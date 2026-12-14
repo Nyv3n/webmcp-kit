@@ -1,3 +1,5 @@
+//go:build !webmcpkit_production
+
 // Command testapp is a minimal app wired to every kit package. The kit's conformance test runs the
 // suite against it; it also runs by hand for a manual sign-in check:
 //

@@ -6,6 +6,74 @@ Each version names what apps must change when they move to it.
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-14
+
+The stable release: the public API (Go packages outside `internal/`, components and their props, classes, tokens,
+settings, templates, the auth contract, tooling and container templates) is frozen and follows Semantic Versioning
+from here on ([docs/adopting.md](docs/adopting.md), part 4). This release removes what 0.3.1 deprecated and closes the
+gaps the apps reported while migrating: the development provider in an app's own tests and demos, and the audit table
+for audit views other than the admin log. How to take it into use: [docs/adopting.md](docs/adopting.md), sections 1.4,
+2.8 and 4.
+
+### Removed
+
+- **Breaking**: `mcpx.Options.ResourcePath`, deprecated in 0.3.1. `mcpx.Handler` never read it: the mount point is
+  the app's route and the resource comes from `oauthas.Options` (`Resources` or `ResourceFor`).
+
+### Added
+
+- `testkit/devidptest.New(Options)`: the development provider with the app's own issuer address, clients, people
+  (`Person`, `DefaultPeople`) and clock, returning a `Provider` with `Handler()` and `Issuer()`, for an app's test
+  helpers, demos and development tools. `devidptest.SignIn(ctx, client, baseURL, email)` signs a person in to a kit
+  app and returns its session cookie without `testing.TB`; `ErrNotSignedIn` when the app refuses the person.
+- Build tag `webmcpkit_production`: the task runner's `build` target, the image build (both Dockerfile templates)
+  and the vendoring for the image set `-tags embedweb,webmcpkit_production`. `testkit/devidptest` is excluded under
+  that tag, so a production binary that imports it does not compile.
+- `AuditTable` props `path` (default `/audit`) and `filters` (default `true`): the table reads any audit endpoint
+  with the kit's query (`limit`, `action`, `outcome`, `actor`, `cursor`) and page shape (`items`, `next_cursor`),
+  e.g. one project's history, and can hide the filter form for an endpoint without filters. It reloads from the first
+  page when `path` changes and ignores a late answer for the previous path.
+
+### Changed
+
+- `testkit/devidptest` accepts only loopback addresses: `Start` and `New` refuse an issuer that is not a plain-http
+  loopback URL and redirect URIs that are not loopback. `Start` now builds on `New`; its behaviour is unchanged.
+- Shared lint configuration (`tooling/.golangci.yml`, also the starter's copy): the `kit-testkit-only-in-tests`
+  rule denies `testkit/conformance` and `testkit/design` outside tests instead of all of `testkit`, so test helper
+  packages, demos and development tools may import `testkit/devidptest`.
+
+### Fixed
+
+- The development provider's sign-in page was titled "Development sign-in · Development sign-in"; it is now
+  "Development sign-in". Server pages (`templates`) leave out the ` · <brand>` suffix when the page title equals
+  the brand name.
+
+### What apps must change
+
+- **Required**: stop setting `mcpx.Options.ResourcePath`; delete the field from the `mcpx.Options` literal (the
+  build fails while it is set). Nothing replaces it: the route the app mounts the handler on and
+  `oauthas.Options.Resources` / `ResourceFor` already say everything.
+- **Required**: copy the kit's `tooling/.golangci.yml` over the app's `.golangci.yml` again, keeping the app block
+  (`check-kit` reports the drift until then).
+- An app that keeps its own copy of the development provider for its test environment, demo or seed scripts
+  replaces it with `testkit/devidptest` and deletes the copy (docs/adopting.md 2.8):
+  - provider: `devidptest.New(devidptest.Options{Issuer: idpURL, Now: clock.Now, People: people,
+    Clients: []devidptest.Client{{ID: clientID, Secret: clientSecret, Redirects: []string{base + "/auth/callback"}}}})`,
+    served with `Handler()` on a loopback listener or `httptest` server (`Issuer` and redirects must be loopback);
+  - people: `devidptest.Person{Email, Name}` (`Unverified: true` for a person whose email is not verified); the
+    subject is derived from the email;
+  - sign-in in helpers and the demo seed: `devidptest.SignIn(ctx, nil, base, email)` returns the session cookie;
+    `errors.Is(err, devidptest.ErrNotSignedIn)` when the app refused the person;
+  - the import is allowed outside `_test.go` files; a production package that imports it no longer compiles with
+    the kit's `build` target or image build (tag `webmcpkit_production`), so keep it out of the app's main package
+    and everything it imports.
+- An app with an audit view of its own (e.g. a project's history) can use the kit's table:
+  ``<AuditTable client={api} path={`/projects/${encodeURIComponent(slug)}/audit`} filters={false} pageSize={20} />``.
+  Its endpoint answers `GET <path>?limit=&cursor=` (and `action`, `outcome`, `actor` when `filters` stays on) with
+  `{ "items": [...], "next_cursor": string | null }` and items shaped like the kit's audit entries: `id`, `at`,
+  `actor`, `action`, `target`, `outcome` (`ok`, `denied` or `failed`) and a `detail` object (singular).
+- Apps that build without the kit's task runner add the tag themselves: `go build -tags embedweb,webmcpkit_production`.
+
 ## [0.3.2] - 2026-12-14
 
 Fixes reported by a cgo app. Backward compatible: nothing is removed or renamed. How to take it into use:

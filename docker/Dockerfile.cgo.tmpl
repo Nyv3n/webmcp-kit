@@ -63,7 +63,7 @@ COPY --from=web /src/{{WEB_DIR}}/dist ./{{WEB_DIR}}/dist
 {{EXTRA_COPY}}
 ARG VERSION=dev
 RUN --network=none --mount=type=cache,target=/root/.cache/go-build \
-    go build -trimpath -tags embedweb -ldflags "-s -w -X main.version=${VERSION}" -o /out/{{BINARY}} {{MAIN_PACKAGE}} \
+    go build -trimpath -tags embedweb,webmcpkit_production -ldflags "-s -w -X main.version=${VERSION}" -o /out/{{BINARY}} {{MAIN_PACKAGE}} \
  && CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o /out/devidp github.com/Nyv3n/webmcp-kit/cmd/devidp \
  && mkdir -p /out/data
 

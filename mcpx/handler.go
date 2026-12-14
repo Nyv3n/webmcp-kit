@@ -14,11 +14,6 @@ const DefaultMaxBody = 4 << 20
 
 // Options configure the MCP endpoint.
 type Options struct {
-	// ResourcePath is where the handler is mounted, e.g. "/mcp".
-	//
-	// Deprecated: Handler never read it; the mount point is the app's route and the resource comes from
-	// oauthas.Options (Resources or ResourceFor). Leave it unset; it is removed in 1.0.0.
-	ResourcePath string
 	// ResourceMetadataURL goes into the WWW-Authenticate challenge of 401 answers.
 	ResourceMetadataURL string
 	// Verify turns the bearer credential into the principal passed to newServer; any error answers 401.
