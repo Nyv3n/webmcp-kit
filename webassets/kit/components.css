@@ -1342,6 +1342,16 @@
     margin: 0 auto;
     padding: var(--space-5) var(--space-5) var(--space-8);
   }
+  /* Page widths (AppShell width): wide for lists, tables, detail and explore pages; readable for forms and
+     prose. The header follows the page so its edges line up with the content. */
+  .app-main[data-width='wide'],
+  .app-header-inner[data-width='wide'] {
+    max-width: var(--content-wide);
+  }
+  .app-main[data-width='readable'],
+  .app-header-inner[data-width='readable'] {
+    max-width: var(--content-max);
+  }
 
   /* The phone menu: a full-height panel below the header, opened by the Menu button. */
   .nav-panel {
