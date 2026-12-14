@@ -1276,7 +1276,7 @@
     flex-wrap: wrap;
     gap: var(--space-2);
   }
-  .page-body > * + * {
+  .page-body > * + *:not(dialog) {
     margin-top: var(--space-5);
   }
   .narrow {

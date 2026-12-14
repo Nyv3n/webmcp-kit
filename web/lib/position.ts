@@ -39,10 +39,13 @@ export function anchorPopup(anchor: HTMLElement, pop: HTMLElement, opts: AnchorO
   }
 
   place();
-  window.addEventListener('scroll', place, true);
+  // An opening dialog scales in, and a transformed ancestor is the popup's containing block, so an offset measured
+  // during its animation is wrong once the animation ends: place again whenever an animation or transition ends.
+  const events = ['scroll', 'animationend', 'transitionend'] as const;
+  for (const e of events) window.addEventListener(e, place, true);
   window.addEventListener('resize', place);
   return () => {
-    window.removeEventListener('scroll', place, true);
+    for (const e of events) window.removeEventListener(e, place, true);
     window.removeEventListener('resize', place);
   };
 }
