@@ -842,9 +842,17 @@
   }
 
   /* ---------- Dialog ---------- */
+  /* Centred in the viewport, also when a reset or app rule changed the browser's own margin; a dialog
+     taller than the viewport keeps its head and actions and scrolls its body. */
   .dialog {
+    position: fixed;
+    inset: 0;
+    margin: auto;
     width: min(32rem, calc(100vw - 2 * var(--space-4)));
-    max-height: calc(100vh - 2 * var(--space-4));
+    height: fit-content;
+    max-width: calc(100vw - 2 * var(--space-4));
+    max-height: calc(100dvh - 2 * var(--space-4));
+    overflow: hidden;
     padding: 0;
     border: 1px solid var(--border);
     border-radius: var(--radius-lg);
@@ -853,6 +861,8 @@
     box-shadow: var(--shadow-float);
   }
   .dialog[open] {
+    display: flex;
+    flex-direction: column;
     animation: dialog-in var(--dur-slow) var(--ease-out);
   }
   .dialog::backdrop {
@@ -1012,10 +1022,16 @@
     gap: var(--space-3);
     padding: var(--space-4) var(--space-4) 0 var(--space-5);
   }
+  .dialog-head,
+  .dialog-actions {
+    flex: none;
+  }
   .dialog-body {
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
+    min-height: 0;
+    overflow-y: auto;
     padding: var(--space-3) var(--space-5) var(--space-5);
   }
   .dialog-body:has(+ .dialog-actions) {
