@@ -166,6 +166,12 @@
     border-color: var(--danger-border);
     color: var(--danger-text);
   }
+  /* An icon-only copy button shows its result as a word for two seconds. */
+  .btn-icon[data-status='copied'],
+  .btn-icon[data-status='failed'] {
+    width: auto;
+    padding: 0 var(--space-2);
+  }
   @media (max-width: 639.98px) {
     .btn-sm {
       min-height: var(--control-h);
