@@ -7,7 +7,6 @@ import (
 	"html/template"
 	"net/http"
 	"net/url"
-	"slices"
 	"strings"
 
 	"github.com/Nyv3n/webmcp-kit/webassets"
@@ -39,7 +38,7 @@ type Renderer struct {
 	pages  map[string]*template.Template
 }
 
-type assets struct{ Theme, Tokens, Base, Components string }
+type assets struct{ Theme, Tokens, Base, Components, Favicon string }
 
 type view struct {
 	Brand   Brand
@@ -69,6 +68,9 @@ func New(b Brand) (*Renderer, error) {
 	r := &Renderer{brand: b, logo: logo, pages: map[string]*template.Template{},
 		assets: assets{Theme: webassets.Path("theme.js"), Tokens: webassets.Path("tokens.css"),
 			Base: webassets.Path("base.css"), Components: webassets.Path("components.css")}}
+	if len(b.Logo.Shapes) > 0 {
+		r.assets.Favicon = webassets.FaviconPath // served by webassets.FaviconHandler, a public route
+	}
 	for _, name := range []string{"signin-result", "device-result", "error", "devidp-picker"} {
 		t, err := template.ParseFS(files, "layout.html", name+".html")
 		if err != nil {
@@ -79,38 +81,20 @@ func New(b Brand) (*Renderer, error) {
 	return r, nil
 }
 
-var shapeAttrs = map[string][]string{
-	"path": {"d"}, "circle": {"cx", "cy", "r"}, "rect": {"x", "y", "width", "height", "rx", "ry"},
-	"line": {"x1", "y1", "x2", "y2"}, "polyline": {"points"}, "polygon": {"points"}, "ellipse": {"cx", "cy", "rx", "ry"},
-}
-
-// svg renders an icon with only the known shape tags and attributes, every value escaped.
+// svg renders the logo with the icon format's tags and attributes only (webassets.Icon.Markup), every value
+// escaped; a brand without a logo gets an empty icon.
 func svg(i webassets.Icon) (template.HTML, error) {
-	var b strings.Builder
-	b.WriteString(`<svg class="icon" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">`)
-	for _, s := range i.Shapes {
-		allowed, ok := shapeAttrs[s.Tag]
-		if !ok {
-			return "", errors.New("templates: unsupported logo shape " + s.Tag)
+	inner := ""
+	if len(i.Shapes) > 0 {
+		m, err := i.Markup()
+		if err != nil {
+			return "", errors.New("templates: " + strings.TrimPrefix(err.Error(), "webassets: "))
 		}
-		b.WriteString("<" + s.Tag)
-		keys := make([]string, 0, len(s.Attrs))
-		for k := range s.Attrs {
-			if !slices.Contains(allowed, k) {
-				return "", errors.New("templates: unsupported attribute " + k + " on " + s.Tag)
-			}
-			keys = append(keys, k)
-		}
-		slices.Sort(keys)
-		for _, k := range keys {
-			b.WriteString(" " + k + `="` + template.HTMLEscapeString(s.Attrs[k]) + `"`)
-		}
-		b.WriteString("/>")
+		inner = m
 	}
-	b.WriteString("</svg>")
-	return template.HTML(b.String()), nil //nolint:gosec // G203: built from allow-listed tags and escaped values
+	return template.HTML(`<svg class="icon" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">` + //nolint:gosec // G203: built from allow-listed tags and escaped values
+		inner + "</svg>"), nil
 }
-
 func (r *Renderer) render(w http.ResponseWriter, page string, status int, v view) {
 	v.Brand, v.Logo, v.Assets, v.Status = r.brand, r.logo, r.assets, status
 	var buf bytes.Buffer

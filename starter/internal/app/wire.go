@@ -99,6 +99,10 @@ func Build(ctx context.Context, k config.Kit, logw io.Writer) (*App, error) {
 	if err != nil {
 		return nil, err
 	}
+	favicon, err := webassets.FaviconHandler(brand.Logo)
+	if err != nil {
+		return nil, err
+	}
 	creds := &scriptCredentials{db: db, tokens: reg}
 	oauth, err := oauthas.New(a.Store.OAuth, oauthas.Options{
 		Issuer:        base,
@@ -146,6 +150,8 @@ func Build(ctx context.Context, k config.Kit, logw io.Writer) (*App, error) {
 	oauth.Routes(mux)
 	oauth.API(mux, handlers.OAuthCaller)
 	httpx.Handle(mux, "GET /_kit/", webassets.Handler())
+	httpx.Handle(mux, "GET "+webassets.FaviconPath, favicon)
+	httpx.Handle(mux, "GET "+webassets.FaviconICOPath, favicon)
 	shell, assets := webApp(web.Dist())
 	httpx.Handle(mux, "GET /{$}", shell)
 	httpx.Handle(mux, "GET /assets/", assets)

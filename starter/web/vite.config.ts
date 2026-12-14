@@ -13,7 +13,7 @@ export default defineConfig({
   build: { outDir: 'dist', emptyOutDir: true, sourcemap: false, assetsInlineLimit: 0 },
   server: {
     host: '127.0.0.1',
-    proxy: Object.fromEntries(['/api', '/auth', '/oauth', '/.well-known', '/_kit', '/mcp', '/device'].map((p) => [p, server])),
+    proxy: Object.fromEntries(['/api', '/auth', '/oauth', '/.well-known', '/_kit', '/mcp', '/device', '/favicon.svg'].map((p) => [p, server])),
   },
   test: { environment: 'jsdom', include: ['tests/**/*.test.ts'], css: true },
 });

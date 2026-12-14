@@ -33,7 +33,7 @@ runs it against an app.
 `GET /api/v1/healthz`, `GET /api/v1/readyz`, `GET /auth/login`, `GET /auth/callback`,
 `GET /.well-known/oauth-authorization-server`, `GET /.well-known/oauth-protected-resource[/<path>]`,
 `POST /oauth/register`, `GET /oauth/authorize`, `POST /oauth/token`, `POST /oauth/revoke`,
-`POST /oauth/device/authorize`, `GET /` and `GET /_kit/*`, plus the app's declared static files
+`POST /oauth/device/authorize`, `GET /`, `GET /_kit/*`, `GET /favicon.svg` and `GET /favicon.ico`, plus the app's declared static files
 (`httpx.Options.Public`). `httpx.KitPublic()` returns the kit's list.
 
 ## Limits

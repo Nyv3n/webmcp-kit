@@ -81,6 +81,30 @@ wins over both. Colours come only from the tokens in `tokens.css` (one palette, 
 Server-rendered pages (sign-in results, errors) load the same files through `webassets.Path("tokens.css")` and so
 on.
 
+**Tab icon (favicon).** The kit draws the app's logo (the icon format, the same `logo.json` the sign-in pages use) as
+an SVG stroked in the kit's accent colour (`--accent-text`, light and dark) and serves it on the public routes
+`GET /favicon.svg` and `GET /favicon.ico` (both on `httpx.KitPublic()`, so the sign-in page and a signed-out
+browser get it). Wire it once next to `webassets.Handler()`:
+
+```go
+favicon, err := webassets.FaviconHandler(brand.Logo) // refuses a logo it cannot draw
+if err != nil {
+	return err
+}
+httpx.Handle(mux, "GET "+webassets.FaviconPath, favicon)    // /favicon.svg
+httpx.Handle(mux, "GET "+webassets.FaviconICOPath, favicon) // /favicon.ico, asked for by browsers on their own
+```
+
+and link it in the SPA's `index.html` (the kit's server pages link it themselves when the brand has a logo):
+
+```html
+<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+```
+
+The development server proxies `/favicon.svg` to the Go server like `/_kit`. `webassets.Favicon(logo)` returns
+the SVG bytes for other uses. An app that drew its own favicon (e.g. a data URI written by a Vite plugin) deletes
+that code; the conformance group `public` fails until both routes answer `200 image/svg+xml` without sign-in.
+
 ### 1.4 Components and helpers
 
 ```ts
@@ -180,7 +204,8 @@ The server packages use the OpenID Connect, OAuth 2, JOSE, MCP SDK and SQLite mo
 6. **Handlers**: `handlers.Deps{…}`, `handlers.CSRFGuard(publicURL, box)`; register routes on one `http.ServeMux`
    with `httpx.Handle`: `handlers.SignIn` at `/auth/`, `handlers.Me`, `handlers.AllowList` at
    `/api/v1/allowlist`, `/api/v1/allowlist/` and `/api/v1/accounts/`, `audit.Handler`, `oauth.Routes`,
-   `oauth.API(mux, handlers.OAuthCaller)`, `webassets.Handler()` at `/_kit/`, the MCP endpoint
+   `oauth.API(mux, handlers.OAuthCaller)`, `webassets.Handler()` at `/_kit/`, `webassets.FaviconHandler(logo)` at
+   `GET /favicon.svg` and `GET /favicon.ico` (1.3), the MCP endpoint
    (`mcpx.Handler` with `Verify: handlers.MCPVerify`) and the app's routes.
 7. **Chain**: `httpx.Chain(httpx.Options{…}, mux)` with `Auth: handlers.NewAuthenticator(…)`, the CSRF guard,
    `SignInRedirect: [{GET /device}]`, `BearerChallenge: oauth.Challenge`, and `Limits.PerRoute` raising the MCP

@@ -160,8 +160,13 @@ func buildVariant(ctx context.Context, k config.Kit, logw io.Writer, v variant) 
 	auditLog := audit.New(a.st.Audit, log)
 	sessions := session.NewManager(a.st.Sessions, session.Options{CookieName: "testapp", Secure: k.PublicURL.Scheme == "https",
 		Idle: k.SessionIdle, Max: k.SessionMax, Tokens: reg})
-	pages, err := templates.New(templates.Brand{Name: "Test App", Logo: webassets.Icon{Shapes: []webassets.Shape{
-		{Tag: "rect", Attrs: map[string]string{"x": "4", "y": "4", "width": "16", "height": "16", "rx": "3"}}}}, Lead: "Kit test app"})
+	logo := webassets.Icon{Shapes: []webassets.Shape{
+		{Tag: "rect", Attrs: map[string]string{"x": "4", "y": "4", "width": "16", "height": "16", "rx": "3"}}}}
+	pages, err := templates.New(templates.Brand{Name: "Test App", Logo: logo, Lead: "Kit test app"})
+	if err != nil {
+		return nil, err
+	}
+	favicon, err := webassets.FaviconHandler(logo)
 	if err != nil {
 		return nil, err
 	}
@@ -216,6 +221,8 @@ func buildVariant(ctx context.Context, k config.Kit, logw io.Writer, v variant) 
 	oauth.Routes(mux)
 	oauth.API(mux, handlers.OAuthCaller)
 	httpx.Handle(mux, "GET /_kit/", webassets.Handler())
+	httpx.Handle(mux, "GET "+webassets.FaviconPath, favicon)
+	httpx.Handle(mux, "GET "+webassets.FaviconICOPath, favicon)
 	httpx.HandleFunc(mux, "GET /{$}", shell)
 	httpx.HandleFunc(mux, "GET /api/v1/ping", func(w http.ResponseWriter, r *http.Request) {
 		p, _ := httpx.PrincipalFrom(r.Context())

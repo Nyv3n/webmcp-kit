@@ -70,6 +70,13 @@ func groupPublic(t *testing.T, h *harness) {
 			t.Errorf("public %s: %d", p, a.status)
 		}
 	}
+	// The tab icon is public, so the sign-in page and a signed-out browser get it (webassets.FaviconHandler).
+	for _, p := range []string{"/favicon.svg", "/favicon.ico"} {
+		if a := h.call(t, h.client(), "GET", p, nil, false); a.status != 200 || a.header.Get("Content-Type") != "image/svg+xml" {
+			t.Errorf("public %s: %d %q; mount webassets.FaviconHandler(logo) at GET /favicon.svg and GET /favicon.ico",
+				p, a.status, a.header.Get("Content-Type"))
+		}
+	}
 	if _, ok := h.tg.Seed.(ResourceSeeder); ok {
 		h.admin(t)
 		path, _ := h.seededResource(t, h.tg.AdminEmail)
