@@ -6,6 +6,30 @@ Each version names what apps must change when they move to it.
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-14
+
+Fixes reported by a cgo app. Backward compatible: nothing is removed or renamed. How to take it into use:
+[docs/adopting.md](docs/adopting.md), section 3.4.
+
+### Fixed
+
+- `tasks docker` builds cgo apps whose modules keep C sources or headers in directories without Go files (e.g.
+  tree-sitter grammars: `src/parser.c`, `src/tree_sitter/api.h`), which `go mod vendor` drops. The vendor build
+  context now comes from `tooling/vendor.ps1` / `vendor.sh`: `go mod vendor`, then every module that provides a cgo
+  package to `MainPackage` and lacks such files in the vendor directory is copied whole from the module cache, after
+  `go mod verify` has checked the cache against `go.sum`. Detection is automatic; the Docker build stays offline with
+  `-mod=vendor`, and a module cache that does not match `go.sum` stops the build.
+- `check-kit` warns when `go.mod` has no tool line for `github.com/Nyv3n/webmcp-kit/cmd/devidp` or `.../cmd/designcheck`
+  (without them `go mod vendor` leaves the commands out and the image cannot build `devidp`); docs/adopting.md 3.4
+  names the required tool block.
+
+### What apps must change
+
+- Nothing is required: cgo apps need no setting, the affected modules are found automatically. Their modules must be
+  in the host's module cache (`go mod download`, checked against `go.sum`), as before.
+- Apps without the tool block in `go.mod` add it (the warning shows it):
+  `tool ( github.com/Nyv3n/webmcp-kit/cmd/designcheck  github.com/Nyv3n/webmcp-kit/cmd/devidp )`.
+
 ## [0.3.1] - 2026-12-14
 
 Fixes reported by an app whose OAuth resources are all created at run time. Backward compatible: nothing is

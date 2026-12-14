@@ -194,7 +194,10 @@ function Prepare-DockerInputs {
     Fail "$tgz does not match the integrity in pnpm-lock.yaml ($got, want $want); the file was removed"
   }
   $vendor = Join-Path $cache 'vendor'
-  Run go mod vendor -o $vendor
+  # go mod vendor, plus cgo modules whose C sources sit outside Go package directories, copied whole from the
+  # verified module cache (tooling/vendor.ps1).
+  & (Join-Path $KitDir 'tooling/vendor.ps1') -Root $Root -Out $vendor -Packages $Cfg.MainPackage -Tags embedweb
+  if ($LASTEXITCODE -ne 0) { Fail "vendoring the Go modules into $vendor failed (exit $LASTEXITCODE)" $LASTEXITCODE }
   $store = "$(pnpm store path)".Trim()
   if (-not (Test-Path $store)) { Fail "pnpm store $store not found; run pnpm install --frozen-lockfile first" }
   return @{ Vendor = $vendor; PnpmExe = $pnpmDir; Store = $store; PnpmVersion = $ver }

@@ -78,4 +78,15 @@ for f in .golangci.yml .editorconfig .gitattributes; do
 done
 
 [ -z "$problems" ] || stop "$problems"
+
+# Warning only: without the kit commands in go.mod's tool block, go mod vendor leaves them out and the image
+# build (-mod=vendor) cannot build devidp.
+if [ -f "$root/go.mod" ]; then
+  missing=''
+  for cmd in designcheck devidp; do
+    p="github.com/Nyv3n/webmcp-kit/cmd/$cmd"
+    tr -d '\r' <"$root/go.mod" | grep -Eq "^[[:space:]]*(tool[[:space:]]+)?$p[[:space:]]*(//.*)?$" || missing="$missing${missing:+, }$p"
+  done
+  [ -z "$missing" ] || printf 'check-kit: warning: go.mod has no tool line for %s; without it go mod vendor leaves the command out and the image build (-mod=vendor) fails. Add the block of webmcp-kit/starter/go.mod:\n  tool (\n\tgithub.com/Nyv3n/webmcp-kit/cmd/designcheck\n\tgithub.com/Nyv3n/webmcp-kit/cmd/devidp\n  )\n' "$missing" >&2
+fi
 echo "check-kit: ok (webmcp-kit $tag, $commit)"
