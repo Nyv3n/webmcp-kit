@@ -57,9 +57,9 @@ func Handler(l *Log) http.Handler {
 				Detail: "outcome must be ok, denied or failed.", Suggestion: "denied"})
 			return
 		}
-		if f.Action != "" && !actionRe.MatchString(f.Action) {
-			problem.Write(w, r, &problem.Error{Code: "invalid-input", Field: "action", Rule: "action-format", Value: f.Action,
-				Detail: "action must look like area.verb in lower case.", Suggestion: SigninRefused})
+		if f.Action != "" && !actionFilterRe.MatchString(f.Action) {
+			problem.Write(w, r, &problem.Error{Code: "invalid-input", Field: "action", Rule: "action-filter", Value: f.Action,
+				Detail: "action matches part of an action name: up to 64 letters, _ and dots.", Suggestion: "signin"})
 			return
 		}
 		if len(f.Actor) > 254 || len(f.Cursor) > 64 {

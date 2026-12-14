@@ -64,7 +64,9 @@ type Entry struct {
 	Detail     map[string]any
 }
 
-// Filter selects entries for List, newest first. Cursor is the opaque next_cursor of the previous page.
+// Filter selects entries for List, newest first. Action and Actor match any part of the stored value, ignoring case
+// (so "alice" finds "user:alice@example.test"); Outcome matches exactly. Cursor is the opaque next_cursor of the
+// previous page.
 type Filter struct {
 	Limit                          int
 	Action, Outcome, Actor, Cursor string
@@ -113,6 +115,9 @@ func ActorFrom(ctx context.Context) (Actor, bool) {
 }
 
 var actionRe = regexp.MustCompile(`^[a-z_]+(\.[a-z_]+)?$`)
+
+// actionFilterRe is what an action filter may hold: part of an action name, as typed so far.
+var actionFilterRe = regexp.MustCompile(`^[A-Za-z_.]{1,64}$`)
 
 // Record appends e inside tx (nil: its own write). Empty fields are filled from ctx: request id and
 // client address from the HTTP chain, actor from WithActor ("anonymous" without one), time now.
