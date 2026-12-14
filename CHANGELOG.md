@@ -26,6 +26,7 @@ take it into use: [docs/adopting.md](docs/adopting.md), sections 1.3, 1.4, 2.8, 
 
 ### Added
 
+- Icons `pin` and `pin-off` (Lucide 1.89.0), for pin toggles.
 - `testkit/devidptest.New(Options)`: the development provider with the app's own issuer address, clients, people
   (`Person`, `DefaultPeople`) and clock, returning a `Provider` with `Handler()` and `Issuer()`, for an app's test
   helpers, demos and development tools. `devidptest.SignIn(ctx, client, baseURL, email)` signs a person in to a kit

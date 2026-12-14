@@ -54,6 +54,10 @@ Source for all: https://registry.npmjs.org. Exact versions, frozen lockfile, 7-d
 |---|---|---|---|---|
 | Lucide icon drawing data (subset, sanitised) | 1.89.0 | https://github.com/lucide-icons/lucide/releases/tag/1.89.0 | ISC (+ MIT for Feather-derived icons) | 2026-12-10 |
 
+`pin` and `pin-off` were added on 2026-12-14 from the same tag (`icons/pin.svg` sha256
+`55e8e5e04bcb671179fc1dd589abf09cf6a1e71301ff14eb739419cfab6011e7`, `icons/pin-off.svg` sha256
+`149a4fb01201562c05dd7eb53573090cd3a0ba5b111686c45e2df8c6cd04a3be`); only their `path` data is kept.
+
 ## 5. Container images (used by `docker/` templates, by digest)
 
 | Image | Digest | Vetted |
