@@ -29,8 +29,8 @@ public. The conformance suite enumerates the app's router and fails on any unlis
 
 | Step | Behaviour |
 |---|---|
-| `GET /auth/login?return_to=<path>` | `return_to` sanitised (section 3); state (32 B), nonce (32 B), PKCE verifier (32 B, S256); login-state cookie `__Host-<name>_login` (or `<name>_login` on loopback http) sealed with `secretbox` context `webmcp-kit/login`, `Max-Age=600`, `HttpOnly; SameSite=Lax; Path=/`; strict rate bucket; 302 to the issuer's authorization endpoint with `scope=openid email profile` |
-| `GET /auth/callback?state&code` | open the login cookie (missing, tampered, older than 600 s → expired); compare state in constant time; exchange the code with the verifier; verify ID token signature, issuer, audience, expiry, nonce; apply admission (section 2.1); clear the login cookie; create the session; set the session cookie; audit; 302 to `<base><return_to>` |
+| `GET /auth/login?return_to=<path>` | `return_to` sanitised (section 3); state (32 B), nonce (32 B), PKCE verifier (32 B, S256); login-state cookie `__Host-<name>_login` (or `<name>_login` on loopback http) sealed with `secretbox` context `webmcp-kit/login`, `Max-Age=600`, `HttpOnly; SameSite=Lax; Path=/`; strict rate bucket; 302 to the issuer's authorization endpoint with `scope=openid email profile`; with `account=choose`, or when the sign-out marker cookie is present (section Logout), also `prompt=<OIDC_SWITCH_PROMPT>` (default `select_account`: the provider's account chooser); other `account` values are ignored |
+| `GET /auth/callback?state&code` | open the login cookie (missing, tampered, older than 600 s → expired); compare state in constant time; exchange the code with the verifier; verify ID token signature, issuer, audience, expiry, nonce; apply admission (section 2.1); clear the login cookie; create the session; set the session cookie; expire the sign-out marker; audit; 302 to `<base><return_to>` |
 | `error=access_denied` (or any `error`) from the provider | "Sign-in cancelled" page; raw `error` only in log and audit |
 
 ### 2.1 Admission (in order; the first failing rule decides)
@@ -191,14 +191,20 @@ option (default 30 d); code 120 s; device code 600 s.
 | internal error | Sign-in failed | 500 | same | reason `internal`, `failed` |
 | provider returned `error` | Sign-in cancelled | 401 | same | reason `provider-error` + raw code in detail |
 | login cookie missing, tampered or expired; state mismatch | Sign-in expired | 400 | same | reason `state-invalid` |
-| email unverified, not allow-listed, account disabled, issuer mismatch | Access not granted | 403 | none; text "Ask an admin to add <email>." (issuer mismatch: "Ask an admin to reset your sign-in.") | reason `email-unverified` / `not-allow-listed` / `account-disabled` / `issuer-mismatch`, outcome `denied` |
+| email unverified, not allow-listed, account disabled, issuer mismatch | Access not granted | 403 | `/auth/login?account=choose&return_to=/` (another account, through the provider's account chooser); text "Ask an admin to add <email>." (issuer mismatch: "Ask an admin to reset your sign-in.") | reason `email-unverified` / `not-allow-listed` / `account-disabled` / `issuer-mismatch`, outcome `denied` |
 
 Pages: app name and logo from parameters, shared stylesheet and `theme.js` from `webassets`, no inline style or
 script, `Cache-Control: no-store`, follow the stored theme.
 
 ### Logout
 
-`POST /auth/logout` (session + CSRF): deletes the session, expires the cookie, audits `signout`, answers 204.
+`POST /auth/logout` (session + CSRF): deletes the session, expires the cookie, sets the sign-out marker
+`__Host-<name>_signedout` (or `<name>_signedout` on loopback http; value `1`, `Max-Age=2592000`, `HttpOnly;
+SameSite=Lax; Path=/`), audits `signout`, answers 204. The marker makes the next sign-in ask the provider for its
+account chooser, because providers such as Google keep their own session and would otherwise sign the person in
+again with the same account; a successful sign-in expires it, a refused one keeps it. The kit does not sign people
+out of the provider (Google offers no `end_session_endpoint`, and doing so would end every other session of the
+person there).
 Without a session: 401.
 
 ## 10. Break-glass

@@ -14,6 +14,7 @@ file is read. The setup script writes `.env` and `secrets/`.
 | `<APP>_OIDC_ISSUER` | no | `https://accounts.google.com` | https URL (http only for a loopback development issuer) |
 | `<APP>_OIDC_CLIENT_ID` | yes | – | non-empty; message names the redirect URI to register: `<PUBLIC_URL>/auth/callback` |
 | `<APP>_OIDC_CLIENT_SECRET` / `_FILE` | yes | – | non-empty |
+| `<APP>_OIDC_SWITCH_PROMPT` | no | `select_account` | `select_account` or `login`: the prompt that shows the provider's account chooser after a sign-out or on "Use another account" (`login` for providers without `select_account`) |
 | `<APP>_ADMIN_EMAILS` | yes | – | comma list, ≥ 1 full email, lower-cased; bootstrap only, never demotes |
 | `<APP>_SECRET_KEY_FILE` | no | `<DATA_DIR>/secret.key` (created 0600, 32 random bytes, on first start) | file of exactly 32 bytes or 64 hex characters; key of `secretbox` and source of the CSRF key |
 | `<APP>_ADMIN_TOKEN` / `_FILE` | no | unset (break-glass off) | ≥ 32 characters |
