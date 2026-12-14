@@ -1,10 +1,10 @@
 # Dependency manifest
 
 Every third-party artefact webmcp-kit is built from: exact version, hash, official source, vetting date and reason.
-Lockfiles (`go.sum`, `web/pnpm-lock.yaml`) are the machine-readable source and must match this file. The kit
-adds nothing its consuming apps do not already pin; every row below was vetted for Slipway on the date given
-(recorded in that repo's research notes) and is carried over unchanged. Re-vet before changing
-a pin. The AI agent never downloads any of these.
+Lockfiles (`go.sum`, `web/pnpm-lock.yaml`) are the machine-readable source and must match this file. Rows vetted
+on 2026-12-07 were vetted for Slipway and are carried over unchanged; rows dated 2026-12-13 (the formatter and the
+images of the ops templates) were vetted and approved by the owner for the kit. Re-vet before changing a pin. The
+AI agent fetches nothing that is not listed here, and only from the source named.
 
 ## 1. Toolchains (installed by the owner)
 
@@ -45,6 +45,8 @@ Source for all: https://registry.npmjs.org. Exact versions, frozen lockfile, 7-d
 | vitest | 5.1.2 | `sha512-VIa2wXV208WraXUbzH+dQUrGcFpPuaiRA8HlhXS8R6/sy9cynw6OMqGj8fmAlH1hot7huTCtWUE14+FdXU3eLw==` | tests | 2026-12-07 |
 | jsdom | 31.0.1 | `sha512-CbhJL8ZQg3eKswxSZth4QO9tW0jPIhmR0vtSXQSbKSfWbwIT6hoRc17wdHIVTQ43KI0mdV5iTJr3281IDgVZ5g==` | DOM for tests | 2026-12-07 |
 | @testing-library/svelte | 5.2.6 | `sha512-1Y8cEg/BtV4J6g9irkY0ksz+ueDFYLiikjTLiqvQPkOUeDzR4gg2zECBf8yrOrCy3e2TAOYMcaysFa0bQMyk1w==` | component tests | 2026-12-07 |
+| prettier | 3.10.2 | `sha512-VQGIFOC0JNYLvfT57+Tre9wvgpc1Njx0JcnTDwRD6IFQGPTfPMghvi2A7gSwa/I0emKTK4KpBIN4mWYHyCDNDQ==` | web formatter for `fmt` (Svelte, TypeScript, CSS); no standard-library alternative; MIT; GHSA-4cm8-f57v-mqm6 and GHSA-9hxv-gfx2-vh6m do not affect 3.10.2; owner-approved | 2026-12-13 |
+| prettier-plugin-svelte | 4.2.0 | `sha512-VgUFSR6+7/KLloVSIgKMwY/9OFxaixY/xsOBUCP95ZKaxSa6JBtLKzq6L1L/Tw6Jc1C7K+op7D1Yu5qD+YdPHA==` | Svelte 5 support for Prettier; maintained by the Svelte core team; MIT; no advisories; owner-approved | 2026-12-13 |
 
 ## 4. Bundled data
 
@@ -58,6 +60,9 @@ Source for all: https://registry.npmjs.org. Exact versions, frozen lockfile, 7-d
 |---|---|---|
 | `golang:1.27.4-trixie` | `sha256:0265811751813d84b20ece57dc7af6c2f9832595c5e8dc3d138f05aca9f9bf28` | 2026-12-07 |
 | `node:26.14.0-alpine3.25` | `sha256:454d0b047f8c94058fee4e5c4c05c6ff84eb61989321c334cbb6f343f295a9eb` | 2026-12-07 |
-| `gcr.io/distroless/static-debian13:nonroot` | taken from Slipway's `Dockerfile` when the template is written (v0.3.0) | 2026-12-07 |
-| `gcr.io/distroless/cc-debian13:nonroot` (cgo variant) | **pending**: the owner supplies the digest and approves it before v0.3.0 | — |
-| `caddy:2.11.9-alpine` | **pending**: the owner supplies the digest (as for Slipway) before v0.3.0 | — |
+| `gcr.io/distroless/static-debian13:nonroot` | `sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5` | 2026-12-07 |
+| `gcr.io/distroless/cc-debian13:nonroot` (cgo variant; glibc, libstdc++, libgcc_s, no OpenSSL; Apache-2.0; keyless cosign-signed) | `sha256:147226966a55b5d45e282d5c504872f2b0abcc2ef2a3a7eba44f8e175f872bdd` (multi-arch index) | 2026-12-13 |
+| `caddy:2.11.9-alpine` (Caddy 2.11.9; every published Caddy advisory fixed at or before it; Apache-2.0) | `sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0` (multi-arch index) | 2026-12-13 |
+
+Sources: Docker Hub official images (`golang`, `node`, `caddy`) and `gcr.io/distroless` (Google). Every template
+names its images by digest; a tag alone is never pulled.

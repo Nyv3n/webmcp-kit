@@ -1,7 +1,7 @@
 # Adopting webmcp-kit
 
 How an app takes the kit into use. Part 1 covers the design package (kit v0.1.0), part 2 the server and auth
-packages (kit v0.2.0); the ops templates follow in a later part. What changes between versions is listed in
+packages (kit v0.2.0), part 3 the tooling, container templates and the starter (kit v0.3.0). What changes between versions is listed in
 [CHANGELOG.md](../CHANGELOG.md).
 
 ## 1. Design package
@@ -92,8 +92,15 @@ import { loadSession, session } from '@webmcp-kit/ui/lib/session.svelte';
 
 - `AppShell` takes the product name, logo (an icon entry: `[["path", {"d": "…"}], …]` in the icon style),
   navigation, account and admin menu as props; it mounts `ConfirmHost` and `ToastHost` itself.
+- After each `routeKey` change `AppShell` sets the document title from the page's `h1` and moves focus to it. A
+  page that loads its data before rendering its `h1` needs nothing extra: focus goes to `<main>` first, and the
+  first `h1` that appears in `<main>` within 10 seconds sets the title and takes focus (unless the person has
+  already moved focus). Render exactly one `h1` per page, ideally `PageHead`.
 - The API client sends the CSRF token returned by `GET /api/v1/me` (`csrf_token`):
-  `createClient({ onUnauthorized, csrf: () => session.csrfToken })`.
+  `createClient({ onUnauthorized, csrf: () => session.csrfToken })`. Without a `fetch` option it looks up the
+  global `fetch` on every request, so a stub installed after the client was created (in tests) is used.
+- `Skeleton` kinds: `rows` (table), `cards` (card grid), `text` (lines) and `block` (one tall area such as a
+  chart, an editor or a preview).
 - Badge tones other than the kit's render the class `badge-<tone>`; the app defines it in a colour file (1.5).
 
 ### 1.5 Design check
@@ -113,13 +120,18 @@ documentation.
 
 - `colourFiles`: app files that may define colour values (for example extra badge tones), using
   `light-dark()` pairs like the tokens.
-- `exceptions`: accepted literals, one per line, each with a reason:
-  `web/src/Preview.svelte:12 #5865f2  # imitates a third-party client on purpose`. A line without a reason, or one
-  that no longer matches a finding, is itself a finding.
+- `exceptions`: accepted literals, one per line, as `<path> <literal>  # <reason>`:
+  `web/src/Preview.svelte #5865f2  # imitates a third-party client on purpose`. A line accepts every occurrence of
+  that exact literal in that file, so edits elsewhere in the file never make it stale. A line without a reason, or
+  one whose literal no longer occurs in the file, is itself a finding (`exception-stale`).
+- Since v0.3.0 a line carries no line number. The former form `<path>:<line> <literal>  # <reason>` is refused
+  with `exception-format`, and the finding prints the line to write instead; migrate by deleting `:<line>` from
+  each entry (one entry per file and literal is enough).
 - Run it as a command, `go run ./webmcp-kit/cmd/designcheck -config design.config.json` (exit 1 on findings), or
   from a Go test with `design.Run(t, cfg)` after `design.LoadConfig("design.config.json")`.
 
-Findings name file, line, literal and rule: `colour-literal`, `icon-unsafe`, `icon-unknown`, `exception-stale`.
+Findings name file, line, literal and rule: `colour-literal`, `icon-unsafe`, `icon-unknown`, `exception-stale`,
+`exception-format`; findings about the exceptions file also say how to fix them.
 
 ### 1.6 Public and internal material
 
@@ -214,6 +226,40 @@ App credential kinds are accepted on `/api/v1` through `handlers.AuthOptions.App
 and hash of a well-formed credential and returns the principal (`*httpx.Caller` with `Kind: httpx.KindApp` and the
 owner's account) or an `*httpx.Error` with code `unauthorized`. Kit kinds are never accepted there.
 
+Outside `/api/v1` app kinds are accepted only where `handlers.AuthOptions.AppBearerAt(r, kind)` says so: on a
+resource path next to OAuth access tokens (for example connection credentials on `/p/{slug}/mcp`) or on another
+route such as a webhook. `handlers.MCPVerify` passes those app principals to the MCP handler; the app's tools decide
+what they may do. Everything else keeps the refusal of a wrong kind: 401 rule `token-format`, with the resource's
+`WWW-Authenticate` challenge on resource paths.
+
+```go
+AppBearerAt: func(r *http.Request, kind token.Kind) bool {
+	return kind == ConnKind && projectRoute.MatchString(r.URL.Path) // /p/{slug}/mcp and /p/{slug}/hook
+},
+```
+
+### 2.6a Resources created at run time
+
+An app with one MCP endpoint per project declares a resolver instead of (or next to) the fixed list. The kit's
+authenticator no longer takes a list of resource paths: it asks the authorization server, so fixed and resolved
+resources behave the same everywhere (authorize, metadata, challenge, verification).
+
+```go
+oauthas.Options{
+	Scopes: []string{"read", "write"}, // for the server metadata
+	ResourceFor: func(path string) (oauthas.Resource, bool) {
+		slug, ok := projectSlug(path) // "/p/{slug}/mcp" -> slug, only for existing projects
+		if !ok {
+			return oauthas.Resource{}, false
+		}
+		return oauthas.Resource{Path: path, Name: "Project " + slug, Scopes: []string{"read", "write"}}, true
+	},
+}
+```
+
+The resolver runs for request paths and their parents on resource requests: keep it cheap (an in-memory index or
+a cached lookup). A token is bound to the resource it was issued for; deleting a project makes its tokens invalid.
+
 ### 2.7 Conformance test in the app
 
 Each app runs the suite in its own tests, against its real wiring:
@@ -234,3 +280,87 @@ Groups can be skipped by name (`Target.Skip`) while an app migrates; skips are l
 manual check, run `go run ./webmcp-kit/cmd/devidp -prefix MYAPP -client myapp:dev-secret:http://127.0.0.1:8080/auth/callback`
 in one terminal tab and the app with the printed settings in another, then sign in as alice (admin), as mallory
 (email not verified) and as a person who is not on the list.
+
+## 3. Tooling, containers and the starter
+
+A new app starts from the starter: `webmcp-kit/tooling/new-app.ps1 -Name 'Demo Board' -Slug demo -Prefix DEMO
+-Tokens dm -Target ../demo` copies `starter/`, replaces the placeholders (`App Name`, `appslug`, `APP_`, the token
+prefixes `ap?_`), and prints the steps to add the kit as a submodule. Existing apps adopt the pieces below one by
+one.
+
+### 3.1 Thin scripts
+
+The app keeps two pairs of one-line scripts; everything else lives in the kit:
+
+```powershell
+# scripts/dev.ps1
+& (Join-Path $PSScriptRoot '../webmcp-kit/tooling/tasks.ps1') -Root (Join-Path $PSScriptRoot '..') @args
+exit $LASTEXITCODE
+```
+
+```sh
+#!/bin/sh
+# scripts/dev.sh
+cd "$(dirname "$0")/.." && exec sh webmcp-kit/tooling/tasks.sh "$@"
+```
+
+`scripts/setup.ps1` and `scripts/setup.sh` call `webmcp-kit/tooling/setup/setup.ps1 --root <app>` and
+`setup.sh` the same way. Targets: `all build test bench lint fmt web web-check web-test serve devidp docker
+docker-up demo designcheck check-kit` (`help` lists them). Every target runs offline (`GOTOOLCHAIN=local`,
+`GOFLAGS=-mod=mod`, `GOPROXY=off`). `serve`, `devidp` and `docker-up` keep running: start them in their own
+terminal.
+
+### 3.2 Configuration files
+
+| File | Keys |
+|---|---|
+| `tasks.config.psd1` / `tasks.config.sh` | `Name`, `Slug`, `EnvPrefix` (with the trailing `_`), `Binary`, `MainPackage`, `WebDir`, `Port`, `ComposeFile`, `Dockerfile` (`Dockerfile.tmpl` or `Dockerfile.cgo.tmpl`), `MemLimit`, `GoMemLimit`, `ExtraCopy`, `ExtraRuntimeCopy`, `ExtraTargets` (sh: the same names as `KIT_*` variables) |
+| `setup.config.psd1` / `setup.config.sh` | `ProxySubnet` (compose network of Caddy and the app), `DevidpPort`, `MaxBody` (Caddy's request body limit), `Settings` (extra questions of the team mode: `NAME|Question|Default`) |
+
+`ExtraTargets` adds app targets; it cannot replace a kit target (only `demo` may be supplied by the app).
+
+### 3.3 Shared lint, editor and git settings
+
+Copy `tooling/.golangci.yml`, `tooling/.editorconfig` and `tooling/.gitattributes` to the app root. The app adds
+its own depguard rules only between `# app:begin` and `# app:end` in `.golangci.yml`. The gate check
+(`scripts/dev.* check-kit`, also the first step of `all`, `docker` and the setup) fails when the copies drift,
+when the kit submodule is missing, uninitialised, dirty or not on a tag, or when `MANIFEST.md` does not name the
+submodule's tag and commit in the row `| webmcp-kit | <tag> | <commit> | ... |`.
+
+Web formatting uses the kit's pinned Prettier with `tooling/.prettierrc.json`: add `prettier` and
+`prettier-plugin-svelte` at the kit's exact versions to the app's web package (`fmt` refuses other versions).
+
+### 3.4 Container image
+
+`scripts/dev.* docker` renders `webmcp-kit/docker/Dockerfile.tmpl` (or `Dockerfile.cgo.tmpl` for cgo builds on the
+glibc distroless base) with the task configuration into `.cache/docker/Dockerfile` and builds `<slug>:local` for
+linux/amd64. The build is offline: every base image is pinned by digest, and Go modules (`go mod vendor`), the
+pnpm executable (checked against the integrity in `pnpm-lock.yaml`) and the pnpm store come in as build contexts.
+`-Devidp` also builds the development provider image for local-oidc mode.
+
+The image runs as user 65532 with `/data` as its volume, `ENTRYPOINT ["/app/<binary>"]`, `CMD ["serve"]` and a
+`HEALTHCHECK` that runs `<binary> healthcheck`. The binary must therefore offer `serve`, `check-config`,
+`healthcheck [-ready]` (GET `/api/v1/healthz` or `/api/v1/readyz` on the listen port) and `backup <file>`, as the
+starter's `cmd/app/main.go` does. `ExtraCopy` adds build-stage lines, `ExtraRuntimeCopy` run-stage lines (native
+libraries of a cgo build).
+
+### 3.5 Compose and TLS
+
+The setup script renders `docker/compose.fragment.yaml` into `deploy/compose.yaml` and, for `acme` and
+`own-cert`, `docker/Caddyfile.tmpl` into `deploy/Caddyfile`; both are generated files (git-ignored). The app
+service is hardened (`read_only`, `tmpfs /tmp`, `cap_drop: [ALL]`, `no-new-privileges`, `pids_limit`,
+`mem_limit`), takes its secrets as files from `secrets/`, and keeps its data in the `data` volume. TLS modes and
+proxy settings: [ops/proxy-tls.md](ops/proxy-tls.md); provider registration:
+[ops/idp-registration.md](ops/idp-registration.md); backups: [ops/backup.md](ops/backup.md).
+
+### 3.6 Setup
+
+`scripts/setup.* --mode local-oidc` sets everything up on one machine with the development provider;
+`--mode team` asks for the public address, the provider and the TLS mode. Steps `kit docker settings secrets
+images check start` are recorded in `.setup-state.json` and skipped once done; `--status`, `--redo <step>`,
+`--reset` (never touches volumes) and `--yes` (values from the environment, for automation) control them. `.env`
+and `secrets/` are readable by the current user only.
+
+### 3.7 Side by side
+
+What "both apps conform" means at kit v1.0.0: [side-by-side.md](side-by-side.md).

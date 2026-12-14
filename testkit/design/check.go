@@ -22,6 +22,8 @@ const (
 	RuleIconUnsafe     = "icon-unsafe"
 	RuleIconUnknown    = "icon-unknown"
 	RuleExceptionStale = "exception-stale"
+	// RuleExceptionFormat reports an exceptions line in the old "<path>:<line> <literal>" form.
+	RuleExceptionFormat = "exception-format"
 )
 
 // Config names the files the checker reads. Paths are slash-separated and relative to Root.
@@ -32,7 +34,9 @@ type Config struct {
 	TokenFile string
 	// ColourFiles are app files that may also hold colour literals (for example extra badge tones).
 	ColourFiles []string
-	// ExceptionsFile lists accepted literals, one per line: "<path>:<line> <literal>  # <reason>".
+	// ExceptionsFile lists accepted literals, one per line: "<path> <literal>  # <reason>". An entry
+	// accepts every occurrence of that exact literal in that file, so edits elsewhere never make it stale;
+	// it is stale when the file no longer contains the literal or the reason is missing.
 	ExceptionsFile string
 	// IconFile is the icon set (icons.json): name -> [[tag, {attr: value}], ...].
 	IconFile string
@@ -46,10 +50,16 @@ type Finding struct {
 	Line    int
 	Literal string
 	Rule    string
+	// Fix, when set, is how to resolve the finding.
+	Fix string
 }
 
 func (f Finding) String() string {
-	return fmt.Sprintf("%s:%d: %s %s", f.File, f.Line, f.Rule, f.Literal)
+	s := fmt.Sprintf("%s:%d: %s %s", f.File, f.Line, f.Rule, f.Literal)
+	if f.Fix != "" {
+		s += " (fix: " + f.Fix + ")"
+	}
+	return s
 }
 
 // fileConfig is design.config.json; unknown keys are refused.
@@ -189,15 +199,15 @@ func iconNames(fsys fs.FS, file string) (iconSet, error) {
 			var tag string
 			attrs := map[string]string{}
 			if len(shape) != 2 || json.Unmarshal(shape[0], &tag) != nil || json.Unmarshal(shape[1], &attrs) != nil {
-				out.findings = append(out.findings, Finding{file, lineOf(name), name, RuleIconUnsafe})
+				out.findings = append(out.findings, Finding{file, lineOf(name), name, RuleIconUnsafe, ""})
 				continue
 			}
 			if !allowedTags[tag] {
-				out.findings = append(out.findings, Finding{file, lineOf(name), tag, RuleIconUnsafe})
+				out.findings = append(out.findings, Finding{file, lineOf(name), tag, RuleIconUnsafe, ""})
 			}
 			for a := range attrs {
 				if !allowedAttrs[a] { // covers on* handlers, href and style
-					out.findings = append(out.findings, Finding{file, lineOf(name), a, RuleIconUnsafe})
+					out.findings = append(out.findings, Finding{file, lineOf(name), a, RuleIconUnsafe, ""})
 				}
 			}
 		}
@@ -312,13 +322,13 @@ func checkSource(file string, data []byte, colours bool, icons map[string]bool) 
 		line := reComment.ReplaceAllString(sc.Text(), "")
 		if colours {
 			for _, lit := range colourLiterals(line) {
-				out = append(out, Finding{file, n, lit, RuleColourLiteral})
+				out = append(out, Finding{file, n, lit, RuleColourLiteral, ""})
 			}
 		}
 		for _, re := range []*regexp.Regexp{reIconName, reIconProp} {
 			for _, m := range re.FindAllStringSubmatch(line, -1) {
 				if !icons[m[1]] {
-					out = append(out, Finding{file, n, m[1], RuleIconUnknown})
+					out = append(out, Finding{file, n, m[1], RuleIconUnknown, ""})
 				}
 			}
 		}
@@ -372,7 +382,12 @@ func closeParen(s string, open int) int {
 
 // ---------- exceptions ----------
 
-var reException = regexp.MustCompile(`^(\S+):(\d+)\s+(.+?)(?:\s+#\s*(.*))?$`)
+var (
+	// reException is one line of the exceptions file: "<path> <literal>  # <reason>".
+	reException = regexp.MustCompile(`^(\S+)\s+(.+?)(?:\s+#\s*(.*))?$`)
+	// reOldException is the former "<path>:<line> <literal>" form, refused with a fix.
+	reOldException = regexp.MustCompile(`^(\S+):(\d+)\s+(.+)$`)
+)
 
 func applyExceptions(fsys fs.FS, file string, findings []Finding) ([]Finding, error) {
 	data, err := fs.ReadFile(fsys, file)
@@ -383,9 +398,9 @@ func applyExceptions(fsys fs.FS, file string, findings []Finding) ([]Finding, er
 		return nil, fmt.Errorf("design check: exceptions: %w", err)
 	}
 	type exc struct {
-		key  Finding
-		line int
-		ok   bool // has a reason
+		file, literal string
+		line          int
+		ok            bool // has a reason
 	}
 	var excs []exc
 	for i, raw := range strings.Split(string(data), "\n") {
@@ -393,20 +408,24 @@ func applyExceptions(fsys fs.FS, file string, findings []Finding) ([]Finding, er
 		if l == "" || strings.HasPrefix(l, "#") {
 			continue
 		}
-		m := reException.FindStringSubmatch(l)
-		if m == nil {
-			findings = append(findings, Finding{file, i + 1, l, RuleExceptionStale})
+		if m := reOldException.FindStringSubmatch(l); m != nil {
+			findings = append(findings, Finding{file, i + 1, m[1] + ":" + m[2], RuleExceptionFormat,
+				"line numbers are no longer part of an exception; write " + strconv.Quote(m[1]+" "+m[3])})
 			continue
 		}
-		n, _ := strconv.Atoi(m[2])
-		excs = append(excs, exc{Finding{clean(m[1]), n, strings.TrimSpace(m[3]), ""}, i + 1, strings.TrimSpace(m[4]) != ""})
+		m := reException.FindStringSubmatch(l)
+		if m == nil {
+			findings = append(findings, Finding{file, i + 1, l, RuleExceptionStale, `write "<path> <literal>  # <reason>"`})
+			continue
+		}
+		excs = append(excs, exc{clean(m[1]), strings.TrimSpace(m[2]), i + 1, strings.TrimSpace(m[3]) != ""})
 	}
 	used := make([]bool, len(excs))
 	kept := findings[:0:0]
 	for _, f := range findings {
 		suppressed := false
 		for i, e := range excs {
-			if e.ok && e.key.File == f.File && e.key.Line == f.Line && e.key.Literal == f.Literal {
+			if e.ok && f.File != file && e.file == f.File && e.literal == f.Literal {
 				used[i], suppressed = true, true
 			}
 		}
@@ -415,8 +434,11 @@ func applyExceptions(fsys fs.FS, file string, findings []Finding) ([]Finding, er
 		}
 	}
 	for i, e := range excs {
-		if !e.ok || !used[i] {
-			kept = append(kept, Finding{file, e.line, e.key.Literal, RuleExceptionStale})
+		switch {
+		case !e.ok:
+			kept = append(kept, Finding{file, e.line, e.literal, RuleExceptionStale, `add the reason after "  # "`})
+		case !used[i]:
+			kept = append(kept, Finding{file, e.line, e.literal, RuleExceptionStale, "the literal no longer occurs in " + e.file + "; remove the line"})
 		}
 	}
 	return kept, nil

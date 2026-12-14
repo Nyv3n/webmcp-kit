@@ -15,7 +15,8 @@ import (
 	"github.com/Nyv3n/webmcp-kit/httpx"
 )
 
-// Resource is a protected resource (an MCP endpoint) at Path, e.g. "/mcp".
+// Resource is a protected resource (an MCP endpoint) at Path, e.g. "/mcp" or "/p/alpha/mcp". Its URL
+// (Issuer + Path) is the audience of every access token issued for it: a token is accepted only there.
 type Resource struct {
 	Path, Name string
 	Scopes     []string
@@ -30,8 +31,16 @@ type StaticClient struct {
 // Options configure the authorization server.
 type Options struct {
 	// Issuer is the public URL.
-	Issuer        string
-	Resources     []Resource
+	Issuer string
+	// Resources are the fixed resources. ResourceFor resolves resources created at run time (one per
+	// project, ...): it answers the resource at exactly path, or false. It is called for request paths
+	// and their parents on resource requests, so it must be cheap. The fixed list is consulted first;
+	// at least one of the two is required.
+	Resources   []Resource
+	ResourceFor func(path string) (Resource, bool)
+	// Scopes are the scopes of resources from ResourceFor, for the server metadata (the fixed
+	// resources' scopes are added automatically).
+	Scopes        []string
 	StaticClients []StaticClient
 	// ClientCap bounds dynamic clients (default 2,000).
 	ClientCap int
@@ -85,11 +94,11 @@ func New(s Store, o Options) (*Server, error) {
 	if o.Tokens == nil {
 		errs = append(errs, errors.New("oauthas: Tokens is required"))
 	}
-	if len(o.Resources) == 0 {
-		errs = append(errs, errors.New("oauthas: at least one Resource is required"))
+	if len(o.Resources) == 0 && o.ResourceFor == nil {
+		errs = append(errs, errors.New("oauthas: at least one Resource or a ResourceFor resolver is required"))
 	}
 	for _, r := range o.Resources {
-		if !strings.HasPrefix(r.Path, "/") || len(r.Scopes) == 0 {
+		if !validResource(r, r.Path) {
 			errs = append(errs, fmt.Errorf("oauthas: resource %q needs a path starting with / and at least one scope", r.Path))
 		}
 	}
@@ -148,9 +157,40 @@ func (s *Server) record(ctx context.Context, e audit.Entry) {
 	}
 }
 
+func validResource(r Resource, path string) bool {
+	return r.Path == path && strings.HasPrefix(path, "/") && len(r.Scopes) > 0
+}
+
+// resourceAt is the one resource lookup: the fixed list, then the resolver; an answer for another path
+// than the one asked (or without scopes) is ignored.
+func (s *Server) resourceAt(path string) (Resource, bool) {
+	if i := slices.IndexFunc(s.o.Resources, func(r Resource) bool { return r.Path == path }); i >= 0 {
+		return s.o.Resources[i], true
+	}
+	if s.o.ResourceFor == nil || !strings.HasPrefix(path, "/") {
+		return Resource{}, false
+	}
+	r, ok := s.o.ResourceFor(path)
+	if !ok || !validResource(r, path) {
+		return Resource{}, false
+	}
+	return r, true
+}
+
+// resource resolves a resource URL (Issuer + path).
 func (s *Server) resource(uri string) (Resource, bool) {
-	for _, r := range s.o.Resources {
-		if s.o.Issuer+r.Path == uri {
+	path, ok := strings.CutPrefix(uri, s.o.Issuer)
+	if !ok {
+		return Resource{}, false
+	}
+	return s.resourceAt(path)
+}
+
+// Resource returns the protected resource a request path lies in: the resource at the path itself or
+// at its nearest parent ("/p/alpha/mcp/sse" lies in "/p/alpha/mcp").
+func (s *Server) Resource(requestPath string) (Resource, bool) {
+	for p := requestPath; len(p) > 1 && strings.HasPrefix(p, "/"); p = p[:strings.LastIndex(p, "/")] {
+		if r, ok := s.resourceAt(p); ok {
 			return r, true
 		}
 	}
@@ -198,25 +238,14 @@ func (s *Server) API(mux *http.ServeMux, sess SessionResolver) {
 
 // Challenge returns the WWW-Authenticate value for a 401 on a resource path ("" elsewhere).
 func (s *Server) Challenge(r *http.Request) string {
-	for _, res := range s.o.Resources {
-		if r.URL.Path == res.Path || strings.HasPrefix(r.URL.Path, res.Path+"/") {
-			return `Bearer resource_metadata="` + s.o.Issuer + "/.well-known/oauth-protected-resource" + res.Path + `"`
-		}
+	if res, ok := s.Resource(r.URL.Path); ok {
+		return `Bearer resource_metadata="` + s.o.Issuer + "/.well-known/oauth-protected-resource" + res.Path + `"`
 	}
 	return ""
 }
 
-// ResourcePaths returns the protected resource paths.
-func (s *Server) ResourcePaths() []string {
-	out := make([]string, len(s.o.Resources))
-	for i, r := range s.o.Resources {
-		out[i] = r.Path
-	}
-	return out
-}
-
 func (s *Server) metadata(w http.ResponseWriter, _ *http.Request) {
-	var scopes []string
+	scopes := slices.Clone(s.o.Scopes)
 	for _, r := range s.o.Resources {
 		for _, sc := range r.Scopes {
 			if !slices.Contains(scopes, sc) {
@@ -246,14 +275,17 @@ func (s *Server) metadata(w http.ResponseWriter, _ *http.Request) {
 
 func (s *Server) resourceMetadata(w http.ResponseWriter, r *http.Request) {
 	path := strings.TrimPrefix(r.URL.Path, "/.well-known/oauth-protected-resource")
-	res := s.o.Resources[0]
-	if path != "" {
-		i := slices.IndexFunc(s.o.Resources, func(x Resource) bool { return x.Path == path })
-		if i < 0 {
-			httpx.WriteProblem(w, r, &httpx.Error{Code: "not-found", Detail: "No protected resource lives at " + path + "."})
-			return
-		}
-		res = s.o.Resources[i]
+	var res Resource
+	ok := false
+	if path == "" && len(s.o.Resources) == 1 && s.o.ResourceFor == nil {
+		res, ok = s.o.Resources[0], true // the only resource, also at the bare metadata URL
+	} else if path != "" {
+		res, ok = s.resourceAt(path)
+	}
+	if !ok {
+		httpx.WriteProblem(w, r, &httpx.Error{Code: "not-found", Detail: "No protected resource lives at " + path + ".",
+			Suggestion: "append the resource path, e.g. /.well-known/oauth-protected-resource/mcp"})
+		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{
 		"resource":                 s.o.Issuer + res.Path,

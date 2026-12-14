@@ -55,13 +55,10 @@ func (db *DB) migrate(ctx context.Context, o Options) error {
 	if err != nil {
 		return fmt.Errorf("sqlitex: read identity: %w", err)
 	}
-	fresh := id == 0 && tables == 0 && version == 0
-	switch {
-	case !fresh && id != o.AppID:
-		return fmt.Errorf("%w: application_id is %d, expected %d; point the data directory at this app's own database", ErrForeign, id, o.AppID)
-	case version > len(migs):
-		return fmt.Errorf("%w: schema version %d, this version knows %d; run the newer version or restore a backup", ErrNewer, version, len(migs))
+	if err := refuse(id, version, tables, o.AppID, len(migs)); err != nil {
+		return err // a file created between precheck and here
 	}
+	fresh := id == 0 && tables == 0 && version == 0
 	setID := func(tx *sql.Tx) error {
 		if !fresh {
 			return nil

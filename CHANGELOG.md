@@ -6,6 +6,80 @@ Each version names what apps must change when they move to it.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-14
+
+How to take it into use: [docs/adopting.md](docs/adopting.md), sections 1.4 and 1.5 and part 3. Fixes for problems the
+consuming apps reported while adopting v0.1.0 and v0.2.0, run-time OAuth resources, tooling, container templates and
+a starter for new apps.
+
+### Added
+
+- **Starter** (`starter/`): an app wired to every kit package (sign-in, allow-list, sessions, CSRF, OAuth for
+  agents, the device grant issuing a script credential, MCP with one sample tool, audit, the web app with the kit's
+  shell and admin screens) with `serve`, `check-config`, `healthcheck [-ready]` and `backup <file>`.
+  `tooling/new-app.ps1` creates an app from it and replaces every placeholder.
+- **Task runner** `tooling/tasks.ps1` and `tooling/tasks.sh` behind one-line `scripts/dev.*`, configured by
+  `tasks.config.psd1` / `tasks.config.sh`; targets `all build test bench lint fmt web web-check web-test serve
+  devidp docker docker-up demo designcheck check-kit`, all offline.
+- **Gate check** `tooling/check-kit.ps1` / `.sh`: the kit submodule present, initialised, clean, on the tag that
+  `MANIFEST.md` names, and the shared `.golangci.yml`, `.editorconfig`, `.gitattributes` unchanged.
+- **Setup** `tooling/setup/setup.ps1` / `.sh`: resumable steps `kit docker settings secrets images check start`,
+  modes `local-oidc` and `team`, TLS modes `localhost`, `acme`, `own-cert`, `own-proxy` (`CADDY_TLS_MODE`, read
+  only by Caddy and the setup), `--status`, `--redo`, `--reset`, `--yes`; `.env` and `secrets/` private to the user.
+- **Container templates**: `docker/Dockerfile.tmpl` (distroless static) and `docker/Dockerfile.cgo.tmpl`
+  (distroless cc), both offline with every base pinned by digest; `docker/Caddyfile.tmpl` and
+  `docker/compose.fragment.yaml` (hardened app service, secrets as files); renderer `tooling/render.ps1` / `.sh`.
+- **Formatting**: Prettier 3.10.2 with prettier-plugin-svelte 4.2.0 (shared `tooling/.prettierrc.json`), run by
+  `fmt`; shared `tooling/svelte-check.config.json`.
+- **Docs**: `docs/ops/idp-registration.md`, `docs/ops/proxy-tls.md`, `docs/ops/backup.md`, `docs/side-by-side.md`
+  and part 3 of `docs/adopting.md`.
+- `Skeleton` kind `block`: one tall shape (one by default) for a chart, an editor or a preview; class
+  `skeleton-block`.
+- Design check rule `exception-format` and the `Fix` field of `design.Finding`, which says how to resolve findings
+  about the exceptions file.
+- Conformance group `oauth` connects MCP clients on the stateless 2026-07-28 protocol and on the older protocols
+  with the initialize handshake (2025-11-25, 2025-06-18, 2025-03-26) to the app's MCP path; `mcpx` already served
+  both, the test now guards it.
+- `oauthas.Options.ResourceFor(path) (Resource, bool)` resolves protected resources created at run time (one per
+  project, `/p/{slug}/mcp`) and `oauthas.Options.Scopes` names their scopes for the server metadata. The fixed
+  `Resources` list is the same lookup. Tokens stay audience-bound; `oauthas.Server.Resource(path)` answers the
+  resource a request path lies in.
+- `handlers.AuthOptions.AppBearerAt(r, kind)` opts the app's own credential kinds in outside `/api/v1`: on resource
+  paths next to OAuth access tokens and on other routes (a webhook). `handlers.MCPVerify` passes such app principals.
+
+### Changed
+
+- **Breaking for the design check**: exceptions are keyed by file and exact literal, without a line number:
+  `<path> <literal>  # <reason>`. One line accepts every occurrence of that literal in that file, so edits above it
+  no longer make it stale. The former `<path>:<line> <literal>` form is refused with `exception-format`.
+- **Breaking for the wiring**: `handlers.AuthOptions.ResourcePaths` and `oauthas.Server.ResourcePaths` are removed;
+  the authenticator asks the authorization server which paths are resources.
+
+### Fixed
+
+- `AppShell`: a page that loads its data before rendering its `h1` now gets its title and heading focus too.
+  After a route change focus goes to `<main>` first; the first `h1` that appears in `<main>` within 10 seconds
+  sets `document.title` and takes focus, unless the person has already moved focus. On the first route only the
+  title follows. Focus on navigation is unchanged for pages that render their `h1` at once.
+- Menus inside the glass header (account, admin, "More") are opaque (`--surface`, no backdrop filter): a backdrop
+  filter nested in the header's blurs nothing, so the page showed through sharply.
+- `createClient` looks up the global `fetch` on every request instead of binding it at creation, so a stub
+  installed later (tests) is used. An injected `fetch` option still wins.
+- `sqlitex.Open` reads an existing file's identity read-only first and refuses another app's database or a newer
+  schema before changing anything: no switch to WAL (header bytes 18/19), no change-counter bump, no `-wal`/`-shm`.
+- The shipped `tooling/.golangci.yml` no longer applies the kit's layering rules (`**/config/**`, `**/audit/**`, ...)
+  to an app's own packages with the same names; those rules live only in the kit's own root `.golangci.yml`.
+
+### What apps must change
+
+- Rewrite `design-exceptions.txt`: delete `:<line>` from every entry (keep one entry per file and literal). The
+  check prints the replacement line for each old entry.
+- Delete `ResourcePaths: ...` from `handlers.AuthOptions` (the resources come from `oauthas.Options`).
+- Copy the new `tooling/.golangci.yml` to the app root (the gate check reports the drift until then).
+- Pages may drop workarounds that set `document.title` or focus after loading.
+- Optional: to adopt the tooling, replace the app's own `scripts/dev.*` and setup scripts with the thin wrappers of
+  `docs/adopting.md` 3.1, add the configuration files of 3.2 and copy the shared lint, editor and git settings (3.3).
+
 ## [0.2.0] - 2026-12-13
 
 The server and auth packages: sign-in through any OpenID Connect provider, allow-list, sessions, CSRF, OAuth 2.1

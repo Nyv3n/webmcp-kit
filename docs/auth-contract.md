@@ -118,6 +118,20 @@ request is 401. `{email}` is the URL-encoded normalised email. Apps may register
 - Bearer use: access tokens are accepted only on the app's resource paths, for the resource they were issued for;
   failures answer 401 with `WWW-Authenticate: Bearer resource_metadata="<base>/.well-known/oauth-protected-resource<path>"`
   and count in the strict bucket.
+- Resources: a fixed list (`oauthas.Options.Resources`) and/or a resolver for resources created at run time
+  (`oauthas.Options.ResourceFor(path) (Resource, bool)`, e.g. one resource per project at `/p/{slug}/mcp`). Both are
+  one lookup (the fixed list first; a resolver answer for another path than the one asked is ignored), used by
+  authorize, the resource metadata, the 401 challenge and token verification. A request path lies in the resource
+  at the path itself or at its nearest parent (`/p/a/mcp/sse` lies in `/p/a/mcp`). Tokens stay audience-bound: a
+  token issued for `/p/a/mcp` is refused at `/p/b/mcp`, and refused everywhere once the resolver no longer knows its
+  resource. Resource metadata answers for every path the lookup accepts and 404 otherwise; the bare metadata URL
+  and a missing `resource` on authorize only fall back when there is exactly one fixed resource and no resolver.
+  `scopes_supported` in the server metadata is the fixed resources' scopes plus `oauthas.Options.Scopes`.
+- App credentials on resource paths: an app may accept its own credential kinds next to OAuth access tokens, opted in
+  per kind and route by `handlers.AuthOptions.AppBearerAt(r, kind)`; the credential is then authenticated by the
+  app's `AppBearer` (principal kind `app`). The same predicate opts app kinds in on other routes outside `/api/v1`
+  (a webhook). Kinds not opted in answer like any wrong kind (401 rule `token-format`, with the resource's challenge);
+  authorization of what the credential may do stays in the app, server-side.
 
 ## 7. Device authorization grant (RFC 8628)
 

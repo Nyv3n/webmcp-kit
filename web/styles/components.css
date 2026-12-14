@@ -1076,6 +1076,10 @@
     height: 232px;
     border-radius: var(--radius-lg);
   }
+  .skeleton-block .skeleton {
+    height: 16rem;
+    border-radius: var(--radius-lg);
+  }
 
   /* ---------- Breadcrumb ---------- */
   .crumbs ol {
@@ -1163,6 +1167,12 @@
         backdrop-filter: var(--glass-blur);
       }
     }
+  }
+  /* A backdrop filter inside an element that already has one blurs nothing, so menus in the glass
+     header are solid instead of glass. */
+  .app-header .menu-pop {
+    background: var(--surface);
+    backdrop-filter: none;
   }
   .app-header-inner {
     display: flex;

@@ -1,0 +1,89 @@
+# Container image of {{NAME}}, rendered from webmcp-kit/docker/Dockerfile.cgo.tmpl (cgo binary on
+# glibc: distroless cc, which has glibc, libstdc++ and libgcc_s but no OpenSSL).
+# Every base image is pinned by digest. Every RUN step uses --network=none: all inputs come from the
+# host through named build contexts, prepared by the task runner (`tasks docker`):
+#
+#   vendor     Go modules         go mod vendor -o .cache/docker/vendor (checked against go.sum)
+#   pnpmexe    pnpm executable    .cache/docker/pnpm/pnpm-exe.linux-x64-musl-<version>.tgz, checked
+#                                 against the integrity recorded in pnpm-lock.yaml
+#   pnpmstore  pnpm content store the host's store (holds the linux-musl bindings, see
+#                                 supportedArchitectures in pnpm-workspace.yaml)
+#
+# No "# syntax=" directive on purpose: it would pull the Dockerfile frontend image. The frontend built
+# into BuildKit supports RUN --mount and --network.
+
+# --- Website -------------------------------------------------------------------------------------
+FROM node:26.14.0-alpine3.25@sha256:454d0b047f8c94058fee4e5c4c05c6ff84eb61989321c334cbb6f343f295a9eb AS web
+WORKDIR /src
+ENV CI=true
+ARG PNPM_VERSION=12.26.0
+RUN --network=none --mount=type=bind,from=pnpmexe,target=/pnpmexe \
+    mkdir -p /opt/pnpm \
+ && tar -xzf /pnpmexe/pnpm-exe.linux-x64-musl-${PNPM_VERSION}.tgz -C /opt/pnpm --strip-components=1 \
+ && ln -s /opt/pnpm/pnpm /usr/local/bin/pnpm \
+ && pnpm --version
+# The workspace sits at the app root: the app's web package plus the kit's ui package.
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
+COPY {{WEB_DIR}}/package.json ./{{WEB_DIR}}/
+COPY webmcp-kit/web/package.json ./webmcp-kit/web/
+# pnpm appends the store version to --store-dir, so the host store is mounted at /pnpm-store/v11. The
+# release-age and trust policies need registry metadata, which only an online install has; they are
+# enforced on the host, where every lockfile change is installed. Here pnpm installs exactly the lockfile
+# entries, integrity-checked, without network. The mount is "rw" (writes are discarded) because the store
+# index is an SQLite database in WAL mode.
+RUN --network=none --mount=type=bind,from=pnpmstore,target=/pnpm-store/v11,rw \
+    pnpm install --offline --frozen-lockfile --store-dir=/pnpm-store --package-import-method=copy \
+      --config.trust-policy=off --config.minimum-release-age=0
+COPY webmcp-kit/web/index.ts webmcp-kit/web/theme.js ./webmcp-kit/web/
+COPY webmcp-kit/web/components ./webmcp-kit/web/components
+COPY webmcp-kit/web/lib ./webmcp-kit/web/lib
+COPY webmcp-kit/web/styles ./webmcp-kit/web/styles
+COPY webmcp-kit/web/icons/icons.json webmcp-kit/web/icons/index.ts ./webmcp-kit/web/icons/
+# The whole web package (node_modules and dist are excluded by .dockerignore; the copy merges into the
+# installed tree), so files the app imports from outside src/ (e.g. logo.json) are there too.
+COPY {{WEB_DIR}} ./{{WEB_DIR}}
+# vite directly: `pnpm run` would re-verify node_modules against the store, which is only mounted
+# during install.
+WORKDIR /src/{{WEB_DIR}}
+RUN --network=none ./node_modules/.bin/vite build
+
+# --- Server binary -------------------------------------------------------------------------------
+FROM golang:1.27.4-trixie@sha256:0265811751813d84b20ece57dc7af6c2f9832595c5e8dc3d138f05aca9f9bf28 AS server
+WORKDIR /src
+ENV CGO_ENABLED=1 GOTOOLCHAIN=local GOPROXY=off GOFLAGS=-mod=vendor
+COPY go.mod go.sum ./
+COPY --from=vendor / ./vendor/
+COPY cmd ./cmd
+COPY internal ./internal
+# The Go files of the web package and what they embed besides dist (e.g. logo.json).
+COPY {{WEB_DIR}}/*.go {{WEB_DIR}}/*.json ./{{WEB_DIR}}/
+COPY --from=web /src/{{WEB_DIR}}/dist ./{{WEB_DIR}}/dist
+{{EXTRA_COPY}}
+ARG VERSION=dev
+RUN --network=none --mount=type=cache,target=/root/.cache/go-build \
+    go build -trimpath -tags embedweb -ldflags "-s -w -X main.version=${VERSION}" -o /out/{{BINARY}} {{MAIN_PACKAGE}} \
+ && CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o /out/devidp github.com/Nyv3n/webmcp-kit/cmd/devidp \
+ && mkdir -p /out/data
+
+# --- Development identity provider (local-oidc mode only; never deploy it) -----------------------
+FROM gcr.io/distroless/static-debian13:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5 AS devidp
+COPY --from=server /out/devidp /app/devidp
+USER 65532:65532
+ENTRYPOINT ["/app/devidp"]
+
+# --- Runtime (default target) ---------------------------------------------------------------------
+FROM gcr.io/distroless/cc-debian13:nonroot@sha256:147226966a55b5d45e282d5c504872f2b0abcc2ef2a3a7eba44f8e175f872bdd AS run
+ARG VERSION=dev
+LABEL org.opencontainers.image.title="{{NAME}}" \
+      org.opencontainers.image.version="${VERSION}"
+COPY --from=server /out/{{BINARY}} /app/{{BINARY}}
+COPY --from=server --chown=65532:65532 /out/data /data
+# Native libraries the binary loads at run time (the app's own lines, may be empty).
+{{EXTRA_RUNTIME_COPY}}
+ENV {{ENV_PREFIX}}DATA_DIR=/data {{ENV_PREFIX}}LISTEN_ADDR=0.0.0.0:{{PORT}} GOMEMLIMIT={{GO_MEM_LIMIT}}
+USER 65532:65532
+VOLUME /data
+EXPOSE {{PORT}}
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 CMD ["/app/{{BINARY}}", "healthcheck"]
+ENTRYPOINT ["/app/{{BINARY}}"]
+CMD ["serve"]
