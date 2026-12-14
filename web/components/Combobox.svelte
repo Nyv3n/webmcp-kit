@@ -27,6 +27,7 @@
   // match or, with none, calls onsubmit with the text, Escape closes the list (a second Escape clears the
   // text) without closing a dialog around it. Use it inside Field (id, describedby, invalid) or with label.
   import { errorText } from '../lib/api';
+  import { anchorPopup } from '../lib/position';
   import Status from './Status.svelte';
 
   interface Props {
@@ -95,6 +96,7 @@
   const moreRow = $derived(hasMore && !loading);
   const rows = $derived(visible.length + (moreRow ? 1 : 0));
   let input: HTMLInputElement | undefined = $state();
+  let pop: HTMLElement | undefined = $state();
 
   let seq = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -272,6 +274,12 @@
     return () => el.removeEventListener('keydown', onkeydown);
   });
 
+  // The list is fixed under the field, so a dialog body or a scrolling table cannot clip it.
+  $effect(() => {
+    if (!open || !pop || !input) return;
+    return anchorPopup(input, pop, { align: 'stretch', gap: 4 });
+  });
+
   $effect(() => () => cancel());
 </script>
 
@@ -300,7 +308,7 @@
   {#if open}
     <!-- Pressing in the list keeps the focus in the field. -->
     <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <div class="combobox-pop" onmousedown={(e) => e.preventDefault()}>
+    <div class="combobox-pop" bind:this={pop} onmousedown={(e) => e.preventDefault()}>
       <ul role="listbox" id={listId} aria-label={label}>
         {#each visible as o, i (o.value)}
           <!-- svelte-ignore a11y_click_events_have_key_events -->
