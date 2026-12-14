@@ -143,6 +143,9 @@ import { loadSession, session } from '@webmcp-kit/ui/lib/session.svelte';
   `width={route.name === 'settings' ? 'readable' : 'wide'}`. Dialogs keep their own widths.
 - **Back link**: detail pages pass `back` to `PageHead`, e.g. `<PageHead title={item.name} back={{ href: '#/items',
   label: 'Items' }} />`; it renders "‹ Items" above the h1, read as "Back to Items".
+- **Filters are live.** Every field that filters or searches applies while the person types or chooses: choices at
+  once, typed text after a 250 ms pause, Enter at once. No Filter or Search button next to a field (`AuditTable`,
+  `AllowListAdmin` and `Combobox` already work this way).
 - **Searches** use `Combobox` instead of a text field and a Search button: a sync list
   (`options={[{ value, label, detail? }]}`) or an async `search(query, cursor, { limit, signal })` answering
   `{ items, next_cursor }` (`ComboboxSearch`, `ComboboxPage`). It shows `pageSize` matches (default 10) with "Show

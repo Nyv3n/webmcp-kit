@@ -63,6 +63,8 @@ take it into use: [docs/adopting.md](docs/adopting.md), sections 1.3, 1.4, 2.8, 
 
 ### Changed
 
+- `AuditTable` filters apply live: action and outcome choices at once, typed text after a 250 ms pause, Enter at
+  once. The Filter button is gone. Every kit filter and search field is live; apps follow the same rule.
 - `AppShell` content is wide by default (`--content-wide`, about 1600px) instead of capped at `--content-max`
   (72rem); `width="readable"` keeps the old width for forms and prose. The header follows the width.
 - `AllowListAdmin` filters with a `Combobox` instead of a field and a Search button: the table follows the text after
