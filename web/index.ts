@@ -8,6 +8,12 @@ export { default as AuditTable } from './components/AuditTable.svelte';
 export { default as Badge } from './components/Badge.svelte';
 export { default as Breadcrumb } from './components/Breadcrumb.svelte';
 export { default as Button } from './components/Button.svelte';
+export {
+  default as Combobox,
+  type ComboboxOption,
+  type ComboboxPage,
+  type ComboboxSearch,
+} from './components/Combobox.svelte';
 export { default as ConfirmHost } from './components/ConfirmHost.svelte';
 export { default as ConsentPage } from './components/ConsentPage.svelte';
 export { default as CopyButton } from './components/CopyButton.svelte';

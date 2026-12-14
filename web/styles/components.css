@@ -913,6 +913,62 @@
     }
   }
 
+  /* ---------- Combobox: a field with a list of matches below it ---------- */
+  .combobox {
+    position: relative;
+    min-width: 0;
+  }
+  .combobox-pop {
+    position: absolute;
+    top: calc(100% + var(--space-1));
+    left: 0;
+    right: 0;
+    z-index: 30;
+    max-height: min(20rem, 60vh);
+    overflow-y: auto;
+    padding: var(--space-1);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    box-shadow: var(--shadow-float);
+  }
+  .combobox-pop > ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .combobox-option {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-2);
+    min-height: var(--control-h);
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    overflow-wrap: anywhere;
+  }
+  .combobox-option:hover {
+    background: var(--sunken);
+  }
+  .combobox-option[aria-selected='true'] {
+    background: var(--accent-subtle);
+    outline: 2px solid var(--focus);
+    outline-offset: -2px;
+  }
+  .combobox-detail {
+    color: var(--fg-muted);
+    font-size: var(--text-sm);
+  }
+  .combobox-more {
+    color: var(--accent-text);
+    font-weight: 500;
+  }
+  .combobox-msg {
+    padding: var(--space-2) var(--space-3);
+    color: var(--fg-muted);
+    font-size: var(--text-sm);
+  }
+
   /* ---------- Toasts ---------- */
   .toasts {
     position: fixed;
