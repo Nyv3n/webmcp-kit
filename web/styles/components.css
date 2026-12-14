@@ -225,6 +225,33 @@
     width: auto;
     max-width: 100%;
   }
+  /* File inputs: the browser's "Choose file" button (localised) sits centred in a field as tall as the
+     other controls and looks like a kit button. */
+  input[type='file'].input {
+    padding: 0 var(--space-3) 0 var(--space-1);
+    line-height: calc(var(--control-h) - 2px);
+    cursor: pointer;
+  }
+  input[type='file']::file-selector-button {
+    min-height: calc(var(--control-h) - 2 * var(--space-1) - 2px);
+    margin: 0 var(--space-3) 0 0;
+    padding: 0 var(--space-3);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    background: var(--sunken);
+    color: var(--fg);
+    font: inherit;
+    font-weight: 500;
+    vertical-align: middle;
+    cursor: pointer;
+    transition: border-color var(--dur-fast) var(--ease-out);
+  }
+  input[type='file']:hover:not(:disabled)::file-selector-button {
+    border-color: var(--fg-muted);
+  }
+  input[type='file']:disabled::file-selector-button {
+    cursor: not-allowed;
+  }
   input[type='color'].input {
     width: 3rem;
     padding: var(--space-1);
