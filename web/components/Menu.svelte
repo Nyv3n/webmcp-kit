@@ -1,7 +1,8 @@
 <script lang="ts">
   // A menu that opens on click, never on hover. It closes on Escape, on a click outside and when an item
   // is chosen, and returns focus to its button. ArrowDown/ArrowUp move between items. Links and buttons
-  // in the menu become menu items; elements with their own role (such as theme radios) keep it.
+  // in the menu become menu items; elements with their own role (such as theme radios) keep it. An item
+  // marked data-menu-keep leaves the menu open when chosen (for an action that reports its result there).
   import { tick, type Snippet } from 'svelte';
   import type { IconName } from '../icons';
   import Icon from './Icon.svelte';
@@ -87,7 +88,8 @@
   });
 
   function onchoose(e: MouseEvent) {
-    if ((e.target as Element).closest('[role="menuitem"]')) close();
+    const item = (e.target as Element).closest('[role="menuitem"]');
+    if (item && !item.hasAttribute('data-menu-keep')) close();
   }
 </script>
 

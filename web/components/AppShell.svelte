@@ -4,15 +4,19 @@
   // page's h1 (or main) and the document title becomes "<h1 text> · <product>"; an h1 that appears
   // up to 10 seconds later (a page that loads its data first) still sets both. Below 640px the
   // navigation moves into a full-height panel behind a Menu button; from 640 to 1024px the items after
-  // the third move into "More". Content is wide (lists, tables, detail views) unless the page asks for
-  // the readable width (forms, prose).
+  // the third move into "More". The account menu ends with Sign out, which calls the kit's signOut():
+  // when the server does not confirm, the menu stays open with the error and the person stays signed in.
+  // Content is wide (lists, tables, detail views) unless the page asks for the readable width (forms, prose).
   import type { Snippet } from 'svelte';
   import type { Icon as IconEntry, IconName } from '../icons';
+  import { errorText } from '../lib/api';
   import { pageTitle } from '../lib/router';
+  import { signOut } from '../lib/session.svelte';
   import Badge from './Badge.svelte';
   import ConfirmHost from './ConfirmHost.svelte';
   import Icon from './Icon.svelte';
   import Menu from './Menu.svelte';
+  import Status from './Status.svelte';
   import ThemeSelect from './ThemeSelect.svelte';
   import ToastHost from './ToastHost.svelte';
 
@@ -30,7 +34,10 @@
     /** id of the current navigation item. */
     current: string;
     account: { name: string; email: string; admin: boolean } | null;
-    /** App items for the account menu; receives a function that closes the menu. */
+    /**
+     * App items for the account menu; receives a function that closes the menu. Keep it to one "Account"
+     * link to the app's account page; the page shows its sections as Tabs.
+     */
     accountMenu?: Snippet<[() => void]>;
     /** Admin pages, shown to admins in an "Admin" menu. */
     adminMenu?: { label: string; icon: IconName; href: string }[];
@@ -42,9 +49,10 @@
      * prose). Set it per route.
      */
     width?: 'wide' | 'readable';
-    onsignout?: () => void;
+    /** Called after the server confirmed the sign-out and the session was cleared (e.g. go to "#/"). */
+    onsignedout?: () => void;
   }
-  let { product, nav, current, account, accountMenu, adminMenu = [], routeKey, children, width = 'wide', onsignout }: Props = $props();
+  let { product, nav, current, account, accountMenu, adminMenu = [], routeKey, children, width = 'wide', onsignedout }: Props = $props();
 
   const MAIN_ITEMS = 3;
   /** How long after a route change the shell waits for the page's h1 to appear. */
@@ -60,6 +68,23 @@
   let panel: HTMLElement | undefined = $state();
   let phoneOpen = $state(false);
   let firstRoute = true;
+  let signingOut = $state(false);
+  let signOutError = $state('');
+
+  async function onsignout() {
+    if (signingOut) return;
+    signingOut = true;
+    signOutError = '';
+    try {
+      await signOut();
+    } catch (e) {
+      signOutError = `Sign-out failed: ${errorText(e)}. You are still signed in.`;
+      return;
+    } finally {
+      signingOut = false;
+    }
+    onsignedout?.();
+  }
 
   // Route change: close the phone panel, set the title, move focus to the page heading. A page that
   // loads its data first has no h1 yet: focus goes to main, and the first h1 that appears in main
@@ -205,7 +230,10 @@
           {#if accountMenu}{@render accountMenu(close)}<hr class="menu-sep" />{/if}
           <ThemeSelect />
           <hr class="menu-sep" />
-          <button type="button" class="menu-item" onclick={() => onsignout?.()}><Icon name="log-out" size={18} />Sign out</button>
+          {#if signOutError}<div class="menu-status"><Status>{signOutError}</Status></div>{/if}
+          <button type="button" class="menu-item" data-menu-keep aria-busy={signingOut} aria-disabled={signingOut || undefined} onclick={onsignout}>
+            <Icon name="log-out" size={18} />Sign out
+          </button>
         {/snippet}
       </Menu>
     {/if}

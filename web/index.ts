@@ -39,7 +39,7 @@ export { ApiError, createClient, errorText, type ApiClient, type ClientOptions, 
 export { copyText } from './lib/clipboard';
 export { answer, confirmAction, confirmation, questionParts, type ConfirmRequest } from './lib/confirm.svelte';
 export { href, hrefQuery, matchRoute, pageTitle, routeQuery, type Route, type RouteDef } from './lib/router';
-export { clearSession, loadSession, session, type Account } from './lib/session.svelte';
+export { clearSession, loadSession, session, signOut, type Account } from './lib/session.svelte';
 export { parseTheme, setTheme, theme, type Theme } from './lib/theme.svelte';
 export { relativeTime, timeUntil } from './lib/time';
 export { dismiss, toast, toasts, type Toast } from './lib/toast.svelte';

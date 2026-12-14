@@ -1092,6 +1092,12 @@
     font-size: var(--text-sm);
     overflow-wrap: anywhere;
   }
+  /* A result shown inside an open menu (the account menu's failed sign-out). */
+  .menu-status {
+    max-width: 18rem;
+    padding: var(--space-2) var(--space-3);
+    overflow-wrap: anywhere;
+  }
   .menu-list {
     display: flex;
     flex-direction: column;

@@ -63,7 +63,8 @@
   account={{ name: 'Ada Lovelace', email: 'ada@example.org', admin: true }}
   adminMenu={[{ label: 'Allow-list', icon: 'users', href: '#/admin' }]}
   routeKey={route}
-  onsignout={() => toast('Signed out (harness).')}
+  width={route === 'forms' ? 'readable' : 'wide'}
+  onsignedout={() => toast('Signed out (harness).')}
 >
   {#if route === 'basics'}
     <Breadcrumb items={[{ label: 'Harness', href: '#/' }, { label: 'Basics' }]} />
@@ -103,8 +104,11 @@
       </div>
     </div>
   {:else if route === 'forms'}
-    <PageHead title="Forms" />
+    <PageHead title="Forms" back={{ href: '#/', label: 'Basics' }} />
     <form class="panel form-grid" onsubmit={(e) => e.preventDefault()}>
+      <Field label="Attachment">
+        {#snippet children(f)}<input class="input" type="file" id={f.id} />{/snippet}
+      </Field>
       <Field label="Name" help="Shown to other people.">
         {#snippet children(f)}<input class="input" id={f.id} aria-describedby={f.describedby} />{/snippet}
       </Field>
