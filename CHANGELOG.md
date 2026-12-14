@@ -6,6 +6,11 @@ Each version names what apps must change when they move to it.
 
 ## [Unreleased]
 
+### Removed
+
+- **Breaking**: `mcpx.Options.ResourcePath`, deprecated in 0.3.1. `mcpx.Handler` never read it: the mount point is
+  the app's route and the resource comes from `oauthas.Options` (`Resources` or `ResourceFor`).
+
 ## [0.3.2] - 2026-12-14
 
 Fixes reported by a cgo app. Backward compatible: nothing is removed or renamed. How to take it into use:
