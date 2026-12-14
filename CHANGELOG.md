@@ -11,6 +11,12 @@ Each version names what apps must change when they move to it.
 - **Breaking**: `mcpx.Options.ResourcePath`, deprecated in 0.3.1. `mcpx.Handler` never read it: the mount point is
   the app's route and the resource comes from `oauthas.Options` (`Resources` or `ResourceFor`).
 
+### Fixed
+
+- The development provider's sign-in page was titled "Development sign-in · Development sign-in"; it is now
+  "Development sign-in". Server pages (`templates`) leave out the ` · <brand>` suffix when the page title equals
+  the brand name.
+
 ## [0.3.2] - 2026-12-14
 
 Fixes reported by a cgo app. Backward compatible: nothing is removed or renamed. How to take it into use:
